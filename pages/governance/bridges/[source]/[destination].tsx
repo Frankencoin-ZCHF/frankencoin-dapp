@@ -5,7 +5,16 @@ import { Address, decodeAbiParameters } from "viem";
 import { readContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { useAccount } from "wagmi";
 import { toast } from "react-toastify";
-import { ADDRESS, CCIPAdminABI, ChainId, EquityABI, SupportedChain, SupportedChainIds, SupportedChainsMap } from "@frankencoin/zchf";
+import {
+	ADDRESS,
+	CCIPAdminABI,
+	CCIPGovernanceABI,
+	ChainId,
+	EquityABI,
+	SupportedChain,
+	SupportedChainIds,
+	SupportedChainsMap,
+} from "@frankencoin/zchf";
 import { WAGMI_CONFIG } from "../../../../app.config";
 import { ContractUrl, getChainByChainSelector, shortenAddress } from "@utils";
 import AppTitle from "@components/AppTitle";
@@ -19,7 +28,7 @@ import GuardSupportedChain from "@components/Guards/GuardSupportedChain";
 import GuardQualifiedVoter from "@components/Guards/GuardQualifiedVoter";
 import NormalInput from "@components/Input/NormalInput";
 import { renderErrorTxToastDecode, TxToast } from "@components/TxToast";
-import { useDelegationHelpers } from "@hooks";
+import { useQualifiedVotingSystem } from "@hooks";
 
 type RateLimiterState = {
 	tokens: bigint;
@@ -100,7 +109,11 @@ export default function CCIPRateLimitPage() {
 	const [isSubmitting, setSubmitting] = useState<boolean>(false);
 	const [isProposing, setProposing] = useState<boolean>(false);
 	const { address } = useAccount();
-	const { helpers } = useDelegationHelpers(address);
+	// FCS-qualified callers must go through CCIPGovernance instead of CCIPAdmin directly — CCIPAdmin checks
+	// the caller's Equity-side (FPS) qualification, which an FCS-only holder doesn't have (NotQualified).
+	// `helpers` are the delegators on the matching ledger, see useQualifiedVotingSystem.
+	const { system, helpers } = useQualifiedVotingSystem(address);
+	const errorAbi = [...CCIPAdminABI, ...CCIPGovernanceABI, ...EquityABI];
 
 	// Fetch all bridge pairs once, for the dropdown navigation
 	useEffect(() => {
@@ -252,13 +265,23 @@ export default function CCIPRateLimitPage() {
 			// its `inbound` slot forwards into the local TokenPool's outbound limit (and vice versa).
 			// The UI uses local-pool semantics (matching getCurrentInbound/OutboundRateLimiterState),
 			// so pass outConfig → CCIPAdmin.inbound, inConfig → CCIPAdmin.outbound.
-			const writeHash = await writeContract(WAGMI_CONFIG, {
-				address: ADDRESS[sourceChainId].ccipAdmin,
-				chainId: sourceChainId,
-				abi: CCIPAdminABI,
-				functionName: "applyRateLimit",
-				args: [destinationSelector, outConfig, inConfig, helpers],
-			});
+			// CCIPGovernance forwards both configs positionally, so the same order applies to the FCS path.
+			const writeHash =
+				system === "fcs"
+					? await writeContract(WAGMI_CONFIG, {
+							address: ADDRESS[sourceChainId].ccipGovernance,
+							chainId: sourceChainId,
+							abi: CCIPGovernanceABI,
+							functionName: "applyRateLimit",
+							args: [destinationSelector, outConfig, inConfig, helpers],
+					  })
+					: await writeContract(WAGMI_CONFIG, {
+							address: ADDRESS[sourceChainId].ccipAdmin,
+							chainId: sourceChainId,
+							abi: CCIPAdminABI,
+							functionName: "applyRateLimit",
+							args: [destinationSelector, outConfig, inConfig, helpers],
+					  });
 
 			const toastContent = [
 				{ title: "Configured chain:", value: sourceChain.name },
@@ -271,7 +294,7 @@ export default function CCIPRateLimitPage() {
 				success: { render: <TxToast title="Successfully applied rate limits" rows={toastContent} /> },
 			});
 		} catch (error) {
-			toast.error(renderErrorTxToastDecode(error, [...CCIPAdminABI, ...EquityABI]));
+			toast.error(renderErrorTxToastDecode(error, errorAbi));
 		} finally {
 			setSubmitting(false);
 		}
@@ -282,13 +305,22 @@ export default function CCIPRateLimitPage() {
 		if (!address) return;
 		try {
 			setProposing(true);
-			const writeHash = await writeContract(WAGMI_CONFIG, {
-				address: ADDRESS[sourceChainId].ccipAdmin,
-				chainId: sourceChainId,
-				abi: CCIPAdminABI,
-				functionName: "proposeRemoveChain",
-				args: [destinationSelector, helpers],
-			});
+			const writeHash =
+				system === "fcs"
+					? await writeContract(WAGMI_CONFIG, {
+							address: ADDRESS[sourceChainId].ccipGovernance,
+							chainId: sourceChainId,
+							abi: CCIPGovernanceABI,
+							functionName: "proposeRemoveChain",
+							args: [destinationSelector, helpers],
+					  })
+					: await writeContract(WAGMI_CONFIG, {
+							address: ADDRESS[sourceChainId].ccipAdmin,
+							chainId: sourceChainId,
+							abi: CCIPAdminABI,
+							functionName: "proposeRemoveChain",
+							args: [destinationSelector, helpers],
+					  });
 			const toastContent = [
 				{ title: "Configured chain:", value: sourceChain.name },
 				{ title: "Other chain:", value: destinationChain?.name ?? destinationSelector.toString() },
@@ -299,7 +331,7 @@ export default function CCIPRateLimitPage() {
 				success: { render: <TxToast title="Removal proposed — 7-day veto window started" rows={toastContent} /> },
 			});
 		} catch (error) {
-			toast.error(renderErrorTxToastDecode(error, [...CCIPAdminABI, ...EquityABI]));
+			toast.error(renderErrorTxToastDecode(error, errorAbi));
 		} finally {
 			setProposing(false);
 		}
@@ -326,7 +358,7 @@ export default function CCIPRateLimitPage() {
 						external={true}
 						className="inline"
 					/>
-					{" for details. Changes take effect immediately — no timelock — but require a qualified FPS voter."}
+					{" for details. Changes take effect immediately — no timelock — but require a qualified FPS or FCS voter."}
 				</div>
 			</AppTitle>
 
