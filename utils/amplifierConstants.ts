@@ -1,6 +1,7 @@
 import { Address } from "viem";
 import { mainnet, optimism } from "viem/chains";
 import { ChainId, SupportedChain, SupportedChains, SupportedChainsMap } from "@frankencoin/zchf";
+import { isDateExpired } from "./format";
 
 export type KnownAmplifier = {
 	address: Address;
@@ -15,6 +16,16 @@ export const KNOWN_AMPLIFIERS: KnownAmplifier[] = [
 
 export const getAmplifierChain = (chainId: number): SupportedChain =>
 	(SupportedChainsMap[chainId as ChainId] ?? mainnet) as SupportedChain;
+
+// filter options of the searchable amplifier tables
+export const AMPLIFIER_CHAIN_OPTIONS = Array.from(new Set(KNOWN_AMPLIFIERS.map((a) => getAmplifierChain(a.chainId).name))).map((name) => ({
+	label: name,
+	value: name,
+}));
+export const AMPLIFIER_STATES = { active: "Active", expired: "Expired" };
+
+export const amplifierState = (expiration: bigint): string =>
+	expiration > 0n && isDateExpired(expiration) ? AMPLIFIER_STATES.expired : AMPLIFIER_STATES.active;
 
 // the key under which a chain is listed in SupportedChains (e.g. "optimism"), used in URLs
 export const chainKey = (chainId: number): string => Object.entries(SupportedChains).find(([, c]) => c.id === chainId)?.[0] ?? "mainnet";
