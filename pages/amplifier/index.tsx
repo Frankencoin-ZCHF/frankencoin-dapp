@@ -2,6 +2,7 @@ import Head from "next/head";
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
 import { Address, isAddress, zeroAddress } from "viem";
+import { ChainId } from "@frankencoin/zchf";
 import AppButton from "@components/AppButton";
 import AppCard from "@components/AppCard";
 import AppTitle from "@components/AppTitle";
@@ -16,18 +17,27 @@ import AmplifierPositionCollectDialog from "@components/PageAmplifier/AmplifierP
 import AmplifierPositionCreateDialog from "@components/PageAmplifier/AmplifierPositionCreateDialog";
 import AmplifierOverviewTable from "@components/PageAmplifier/AmplifierOverviewTable";
 import AppSelect from "@components/AppSelect";
-import { AmplifiedPositionInfo, useAmplifier, useAmplifiedPositions, useChfUsdRate, useContractUrl } from "@hooks";
+import {
+	AmplifiedPositionInfo,
+	AmplifierApproval,
+	useAmplifier,
+	useAmplifierApproval,
+	useAmplifiedPositions,
+	useChfUsdRate,
+	useContractUrl,
+} from "@hooks";
 import { getPriceView } from "../../hooks/useAmplifier";
 import { isDateExpired, shortenAddress } from "@utils";
-import { getAmplifierChain, isTestAmplifier, resolveAmplifierChainId, uniswapChainSlug } from "../../utils/amplifierConstants";
+import { getAmplifierChain, resolveAmplifierChainId, uniswapChainSlug } from "../../utils/amplifierConstants";
 
-export default function AmplifierPage() {
-	const router = useRouter();
-	const param = router.query.contract as string;
-	const amplifier: Address | undefined = param && isAddress(param) ? param : undefined;
-	const paramAddr = router.query.address as string;
-	const overwrite: Address | undefined = paramAddr && isAddress(paramAddr) ? paramAddr : undefined;
-	const chainId = resolveAmplifierChainId(router.query.chain as string, amplifier);
+interface DetailsProps {
+	amplifier: Address;
+	chainId: ChainId;
+	overwrite?: Address;
+}
+
+// only to be rendered for approved amplifiers, as it reads from and transacts with the contract
+function AmplifierDetails({ amplifier, chainId, overwrite }: DetailsProps) {
 	const chain = getAmplifierChain(chainId);
 
 	const stats = useAmplifier(amplifier, chainId);
@@ -47,17 +57,16 @@ export default function AmplifierPage() {
 
 	// positions created in this session, remembered across navigation because
 	// the Aktionariat API only picks up new contracts with a delay
-	const storageKey = amplifier ? `amplifier-created-${chainId}-${amplifier.toLowerCase()}` : undefined;
+	const storageKey = `amplifier-created-${chainId}-${amplifier.toLowerCase()}`;
 	const [createdPositions, setCreatedPositions] = useState<Address[]>([]);
 	useEffect(() => {
-		if (!storageKey) return;
 		try {
 			setCreatedPositions(JSON.parse(sessionStorage.getItem(storageKey) ?? "[]"));
 		} catch {}
 	}, [storageKey]);
 
 	const { positions, isLoading, apiError } = useAmplifiedPositions(amplifier, chainId, createdPositions, overwrite);
-	const amplifierUrl = useContractUrl(amplifier ?? zeroAddress, chain);
+	const amplifierUrl = useContractUrl(amplifier, chain);
 	const usdUrl = useContractUrl(stats.usd ?? zeroAddress, chain);
 	const poolUrl = `https://app.uniswap.org/explore/pools/${uniswapChainSlug(chainId)}/${stats.pool}`;
 
@@ -71,35 +80,12 @@ export default function AmplifierPage() {
 
 	const expired = stats.expiration > 0n && isDateExpired(stats.expiration);
 
-	if (router.isReady && !amplifier) {
+	if (stats.invalid) {
 		return (
-			<>
-				<Head>
-					<title>Frankencoin - Amplifier</title>
-				</Head>
-				<AppTitle title="Uniswap Amplifiers">
-					<div className="text-text-secondary">
-						Amplifiers let you provide liquidity to a ZCHF Uniswap pool while only supplying the paired dollar token — the ZCHF
-						side is borrowed from the Frankencoin protocol, cutting the capital costs of liquidity provisioning in half. Open an
-						amplifier to see its positions and to create your own.
-					</div>
-				</AppTitle>
-				<div className="mt-4">
-					<AmplifierOverviewTable />
-				</div>
-			</>
-		);
-	}
-
-	if (amplifier && stats.invalid) {
-		return (
-			<AppCard>
-				<div className="text-lg font-bold text-center mt-4">Uniswap Amplifier</div>
-				<div>
-					The contract <AppLink className="" label={shortenAddress(amplifier)} href={amplifierUrl} external={true} /> does not
-					seem to be a UniswapAmplifier on {chain.name}.
-				</div>
-			</AppCard>
+			<AmplifierNotice title="Not an Amplifier">
+				The contract <AppLink className="" label={shortenAddress(amplifier)} href={amplifierUrl} external={true} /> does not seem to
+				be a UniswapAmplifier on {chain.name}.
+			</AmplifierNotice>
 		);
 	}
 
@@ -138,13 +124,6 @@ export default function AmplifierPage() {
 					in half.
 				</div>
 			</AppTitle>
-
-			{isTestAmplifier(amplifier) && (
-				<div className="mt-4 rounded-lg bg-card-content-primary p-4 text-text-secondary">
-					This is the test amplifier. It does not actually mint {stats.zchfSymbol}, but still uses real ZCHF supplied by volunteer
-					that must be returned by closing all positions before the amplifier expires.
-				</div>
-			)}
 
 			<AmplifierSummary stats={stats} priceView={priceView} />
 
@@ -199,13 +178,95 @@ export default function AmplifierPage() {
 					priceView={priceView}
 					onClose={() => setShowCreate(false)}
 					onCreated={(position) => {
-						if (storageKey) {
-							sessionStorage.setItem(storageKey, JSON.stringify([...createdPositions, position]));
-						}
+						sessionStorage.setItem(storageKey, JSON.stringify([...createdPositions, position]));
 						setCreatedPositions((current) => [...current, position]);
 					}}
 				/>
 			)}
 		</>
 	);
+}
+
+// page frame shown if no individual amplifier is displayed
+function AmplifierOverview({ children }: { children: React.ReactNode }) {
+	return (
+		<>
+			<Head>
+				<title>Frankencoin - Amplifier</title>
+			</Head>
+			<AppTitle title="Uniswap Amplifiers">
+				<div className="text-text-secondary">
+					Amplifiers let you provide liquidity to a ZCHF Uniswap pool while only supplying the paired dollar token — the ZCHF side
+					is borrowed from the Frankencoin protocol, cutting the capital costs of liquidity provisioning in half. Open an
+					amplifier to see its positions and to create your own.
+				</div>
+			</AppTitle>
+			<div className="mt-4">{children}</div>
+		</>
+	);
+}
+
+// shown instead of the table if there is no approved amplifier to display
+function AmplifierNotice({ title, children }: { title: string; children: React.ReactNode }) {
+	return (
+		<AmplifierOverview>
+			<AppCard>
+				<div className="text-lg font-bold text-center mt-4">{title}</div>
+				<div className="text-center text-text-secondary">{children}</div>
+				<AppButton className="h-10 px-4 mx-auto" width="w-auto" to="/amplifier">
+					Show Amplifiers
+				</AppButton>
+			</AppCard>
+		</AmplifierOverview>
+	);
+}
+
+// shown while the address is not confirmed to be an amplifier
+function AmplifierGate({ amplifier, chainId, approval }: { amplifier: Address; chainId: ChainId; approval: AmplifierApproval }) {
+	const chain = getAmplifierChain(chainId);
+	const url = useContractUrl(amplifier, chain);
+	const link = <AppLink className="" label={shortenAddress(amplifier)} href={url} external={true} />;
+
+	return (
+		<AmplifierNotice title={approval === "rejected" ? "Not an Approved Amplifier" : "Uniswap Amplifier"}>
+			{approval === "loading" && <>Verifying the contract {link} ...</>}
+			{approval === "error" && (
+				<>
+					Could not verify the contract {link} on {chain.name}. Please try again later.
+				</>
+			)}
+			{approval === "rejected" && (
+				<>
+					The contract {link} is not an approved Frankencoin minter on {chain.name} and therefore cannot be displayed.
+				</>
+			)}
+		</AmplifierNotice>
+	);
+}
+
+export default function AmplifierPage() {
+	const router = useRouter();
+	const param = router.query.contract as string;
+	const amplifier: Address | undefined = param && isAddress(param) ? param : undefined;
+	const paramAddr = router.query.address as string;
+	const overwrite: Address | undefined = paramAddr && isAddress(paramAddr) ? paramAddr : undefined;
+	const chainId = resolveAmplifierChainId(router.query.chain as string, amplifier);
+	const approval = useAmplifierApproval(amplifier, chainId);
+
+	if (!router.isReady) return null;
+	// the overview is only shown if no contract was asked for, not as a fallback for a broken address
+	if (router.query.contract === undefined) {
+		return (
+			<AmplifierOverview>
+				<AmplifierOverviewTable />
+			</AmplifierOverview>
+		);
+	}
+	if (!amplifier) {
+		return <AmplifierNotice title="Invalid Address">The provided contract address is not a valid address.</AmplifierNotice>;
+	}
+	if (approval !== "approved") return <AmplifierGate amplifier={amplifier} chainId={chainId} approval={approval} />;
+
+	// keyed so that no state is carried over from one amplifier to another
+	return <AmplifierDetails key={`${chainId}-${amplifier}`} amplifier={amplifier} chainId={chainId} overwrite={overwrite} />;
 }

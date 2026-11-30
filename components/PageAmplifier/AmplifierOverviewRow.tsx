@@ -10,11 +10,12 @@ import { KnownAmplifier, amplifierPageLink, getAmplifierChain } from "../../util
 
 interface Props {
 	headers: string[];
+	tab: string;
 	amplifier: KnownAmplifier;
 	overview: AmplifierOverview;
 }
 
-export default function AmplifierOverviewRow({ headers, amplifier, overview }: Props) {
+export default function AmplifierOverviewRow({ headers, tab, amplifier, overview }: Props) {
 	const chain = getAmplifierChain(amplifier.chainId);
 	const url = useContractUrl(amplifier.address, chain);
 	const expired = overview.expiration > 0n && isDateExpired(overview.expiration);
@@ -27,7 +28,7 @@ export default function AmplifierOverviewRow({ headers, amplifier, overview }: P
 	return (
 		<TableRow
 			headers={headers}
-			tab={headers[0]}
+			tab={tab}
 			actionCol={
 				<AppButton className="h-10" to={amplifierPageLink(amplifier)}>
 					Open
@@ -35,10 +36,7 @@ export default function AmplifierOverviewRow({ headers, amplifier, overview }: P
 			}
 		>
 			<div className="flex flex-col text-left">
-				<div className="font-semibold">
-					{pair}
-					{amplifier.isTest ? " (test)" : ""}
-				</div>
+				<div className="font-semibold">{pair}</div>
 				<AppLink className="justify-start" label={shortenAddress(amplifier.address)} href={url} external={true} />
 			</div>
 			<div className="flex items-center justify-end gap-2">
