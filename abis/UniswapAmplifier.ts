@@ -220,25 +220,6 @@ export const UniswapAmplifierABI = [
 	},
 ] as const;
 
-// Minimal interface of the FrankencoinTestMinter used by test deployments: it hands out
-// previously deposited ZCHF instead of minting, tracked per depositor.
-export const FrankencoinTestMinterABI = [
-	{
-		inputs: [{ internalType: "address", name: "", type: "address" }],
-		name: "deposits",
-		outputs: [{ internalType: "uint256", name: "", type: "uint256" }],
-		stateMutability: "view",
-		type: "function",
-	},
-	{
-		inputs: [{ internalType: "uint256", name: "amount", type: "uint256" }],
-		name: "deposit",
-		outputs: [],
-		stateMutability: "nonpayable",
-		type: "function",
-	},
-] as const;
-
 export const AmplifiedPositionABI = [
 	{ inputs: [{ internalType: "address", name: "sender", type: "address" }], name: "AccessDenied", type: "error" },
 	{ inputs: [], name: "NotExpired", type: "error" },

@@ -3,9 +3,9 @@ import { useLiveBlockNumber } from "./useLiveBlockNumber";
 import { useConnection, useReadContracts } from "wagmi";
 import { Address, erc20Abi, zeroAddress } from "viem";
 import { mainnet } from "viem/chains";
-import { FrankencoinABI, UniswapV3PoolABI } from "@frankencoin/zchf";
+import { UniswapV3PoolABI } from "@frankencoin/zchf";
 import { decodeBigIntCall } from "@utils";
-import { FrankencoinTestMinterABI, UniswapAmplifierABI } from "../abis/UniswapAmplifier";
+import { UniswapAmplifierABI } from "../abis/UniswapAmplifier";
 import { priceX96ToRawPrice, rawPriceToTick, tickToRawPrice } from "../utils/uniswapV3Math";
 
 export type AmplifierStats = {
@@ -18,7 +18,6 @@ export type AmplifierStats = {
 	pool: Address;
 	zchf: Address;
 	usd: Address;
-	minter: Address;
 	zchfIsToken0: boolean;
 	minimumTick: number; // lower bound of the allowed position ticks
 	maximumTick: number; // upper bound of the allowed position ticks
@@ -39,10 +38,7 @@ export type AmplifierStats = {
 	usdUserBalance: bigint;
 	usdUserAllowance: bigint; // allowance of the user's USD towards the amplifier
 	zchfUserBalance: bigint;
-	minterIsRegistered: boolean; // registered Frankencoin minters can burnFrom without an allowance
-	zchfMinterAllowance: bigint; // allowance of the user's ZCHF towards the minter (needed for unregistered ones)
 	zchfAmplifierAllowance: bigint; // allowance of the user's ZCHF towards the amplifier, which moves borrowed ZCHF into the pool
-	minterDeposit: bigint | undefined; // the user's ZCHF deposit at a FrankencoinTestMinter, undefined for regular minters
 
 	// price conversion between ticks / raw pool prices and human "USD per ZCHF"
 	usdPerZchfAtTick: (tick: number) => number;
@@ -124,7 +120,6 @@ export const useAmplifier = (amplifier: Address | undefined, chainId: number = m
 			{ chainId, address: amplifier, abi: UniswapAmplifierABI, functionName: "PRICE_ANCHOR_X96" },
 			{ chainId, address: amplifier, abi: UniswapAmplifierABI, functionName: "EXPIRATION" },
 			{ chainId, address: amplifier, abi: UniswapAmplifierABI, functionName: "LIMIT" },
-			{ chainId, address: amplifier, abi: UniswapAmplifierABI, functionName: "ZCHF_MINTER" },
 		],
 		query: { enabled: !!amplifier },
 	});
@@ -139,7 +134,6 @@ export const useAmplifier = (amplifier: Address | undefined, chainId: number = m
 	const priceAnchorX96 = configData ? decodeBigIntCall(configData[6]) : 0n;
 	const expiration = configData ? decodeBigIntCall(configData[7]) : 0n;
 	const limit = configData ? decodeBigIntCall(configData[8]) : 0n;
-	const minter = (configData?.[9]?.result as Address) || zeroAddress;
 	const loaded = !!configData && !invalid && pool !== zeroAddress;
 
 	const { data: blockNumber } = useLiveBlockNumber({ watch: true });
@@ -158,10 +152,7 @@ export const useAmplifier = (amplifier: Address | undefined, chainId: number = m
 			{ chainId, address: usd, abi: erc20Abi, functionName: "balanceOf", args: [account] },
 			{ chainId, address: usd, abi: erc20Abi, functionName: "allowance", args: [account, amplifier || zeroAddress] },
 			{ chainId, address: zchf, abi: erc20Abi, functionName: "balanceOf", args: [account] },
-			{ chainId, address: zchf, abi: FrankencoinABI, functionName: "isMinter", args: [minter] },
-			{ chainId, address: zchf, abi: erc20Abi, functionName: "allowance", args: [account, minter] },
 			{ chainId, address: zchf, abi: erc20Abi, functionName: "allowance", args: [account, amplifier || zeroAddress] },
-			{ chainId, address: minter, abi: FrankencoinTestMinterABI, functionName: "deposits", args: [account] },
 		],
 		query: { enabled: loaded },
 	});
@@ -182,12 +173,7 @@ export const useAmplifier = (amplifier: Address | undefined, chainId: number = m
 	const usdUserBalance = liveData ? decodeBigIntCall(liveData[6]) : 0n;
 	const usdUserAllowance = liveData ? decodeBigIntCall(liveData[7]) : 0n;
 	const zchfUserBalance = liveData ? decodeBigIntCall(liveData[8]) : 0n;
-	// if the isMinter probe fails (e.g. non-standard token), assume a registered minter, which needs no allowance
-	const minterIsRegistered = liveData?.[9]?.status === "success" ? Boolean(liveData[9].result) : true;
-	const zchfMinterAllowance = liveData ? decodeBigIntCall(liveData[10]) : 0n;
-	const zchfAmplifierAllowance = liveData ? decodeBigIntCall(liveData[11]) : 0n;
-	// only FrankencoinTestMinters have a deposits function; the read fails on regular minters
-	const minterDeposit = liveData?.[12]?.status === "success" ? decodeBigIntCall(liveData[12]) : undefined;
+	const zchfAmplifierAllowance = liveData ? decodeBigIntCall(liveData[9]) : 0n;
 
 	// raw pool prices are token1 per token0 in native token units; convert via the decimal
 	// difference and invert if ZCHF is token1 to obtain a human "USD per ZCHF" price
@@ -225,7 +211,6 @@ export const useAmplifier = (amplifier: Address | undefined, chainId: number = m
 		pool,
 		zchf,
 		usd,
-		minter,
 		zchfIsToken0,
 		minimumTick,
 		maximumTick,
@@ -245,10 +230,7 @@ export const useAmplifier = (amplifier: Address | undefined, chainId: number = m
 		usdUserBalance,
 		usdUserAllowance,
 		zchfUserBalance,
-		minterIsRegistered,
-		zchfMinterAllowance,
 		zchfAmplifierAllowance,
-		minterDeposit,
 
 		usdPerZchfAtTick,
 		tickAtUsdPerZchf,
