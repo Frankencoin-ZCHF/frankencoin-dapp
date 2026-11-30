@@ -210,39 +210,44 @@ function AmplifierOverview() {
 	);
 }
 
-// shown instead of the details while the address is not confirmed to be an amplifier
-function AmplifierGate({ amplifier, chainId, approval }: { amplifier: Address; chainId: ChainId; approval: AmplifierApproval }) {
-	const chain = getAmplifierChain(chainId);
-	const url = useContractUrl(amplifier, chain);
-	const link = <AppLink className="" label={shortenAddress(amplifier)} href={url} external={true} />;
-
+// shown instead of the details if there is no approved amplifier to display
+function AmplifierNotice({ title, children }: { title: string; children: React.ReactNode }) {
 	return (
 		<>
 			<Head>
 				<title>Frankencoin - Amplifier</title>
 			</Head>
 			<AppCard>
-				<div className="text-lg font-bold text-center mt-4">
-					{approval === "rejected" ? "Not an Approved Amplifier" : "Uniswap Amplifier"}
-				</div>
-				<div className="text-center text-text-secondary">
-					{approval === "loading" && <>Verifying the contract {link} ...</>}
-					{approval === "error" && (
-						<>
-							Could not verify the contract {link} on {chain.name}. Please try again later.
-						</>
-					)}
-					{approval === "rejected" && (
-						<>
-							The contract {link} is not an approved Frankencoin minter on {chain.name} and therefore cannot be displayed.
-						</>
-					)}
-				</div>
+				<div className="text-lg font-bold text-center mt-4">{title}</div>
+				<div className="text-center text-text-secondary">{children}</div>
 				<AppButton className="h-10 px-4 mx-auto" width="w-auto" to="/amplifier">
 					Show Amplifiers
 				</AppButton>
 			</AppCard>
 		</>
+	);
+}
+
+// shown while the address is not confirmed to be an amplifier
+function AmplifierGate({ amplifier, chainId, approval }: { amplifier: Address; chainId: ChainId; approval: AmplifierApproval }) {
+	const chain = getAmplifierChain(chainId);
+	const url = useContractUrl(amplifier, chain);
+	const link = <AppLink className="" label={shortenAddress(amplifier)} href={url} external={true} />;
+
+	return (
+		<AmplifierNotice title={approval === "rejected" ? "Not an Approved Amplifier" : "Uniswap Amplifier"}>
+			{approval === "loading" && <>Verifying the contract {link} ...</>}
+			{approval === "error" && (
+				<>
+					Could not verify the contract {link} on {chain.name}. Please try again later.
+				</>
+			)}
+			{approval === "rejected" && (
+				<>
+					The contract {link} is not an approved Frankencoin minter on {chain.name} and therefore cannot be displayed.
+				</>
+			)}
+		</AmplifierNotice>
 	);
 }
 
@@ -256,7 +261,11 @@ export default function AmplifierPage() {
 	const approval = useAmplifierApproval(amplifier, chainId);
 
 	if (!router.isReady) return null;
-	if (!amplifier) return <AmplifierOverview />;
+	// the overview is only shown if no contract was asked for, not as a fallback for a broken address
+	if (router.query.contract === undefined) return <AmplifierOverview />;
+	if (!amplifier) {
+		return <AmplifierNotice title="Invalid Address">The provided contract address is not a valid address.</AmplifierNotice>;
+	}
 	if (approval !== "approved") return <AmplifierGate amplifier={amplifier} chainId={chainId} approval={approval} />;
 
 	// keyed so that no state is carried over from one amplifier to another
