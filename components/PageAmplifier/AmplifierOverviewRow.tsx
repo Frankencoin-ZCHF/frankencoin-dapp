@@ -35,10 +35,7 @@ export default function AmplifierOverviewRow({ headers, amplifier, overview }: P
 			}
 		>
 			<div className="flex flex-col text-left">
-				<div className="font-semibold">
-					{pair}
-					{amplifier.isTest ? " (test)" : ""}
-				</div>
+				<div className="font-semibold">{pair}</div>
 				<AppLink className="justify-start" label={shortenAddress(amplifier.address)} href={url} external={true} />
 			</div>
 			<div className="flex items-center justify-end gap-2">

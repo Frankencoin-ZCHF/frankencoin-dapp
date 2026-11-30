@@ -2,25 +2,16 @@ import { Address } from "viem";
 import { mainnet, optimism } from "viem/chains";
 import { ChainId, SupportedChain, SupportedChains, SupportedChainsMap } from "@frankencoin/zchf";
 
-// The test amplifier on mainnet. Its minter does not mint new ZCHF but hands out ZCHF
-// supplied by volunteers.
-export const TEST_AMPLIFIER: Address = "0x560E4889e01f41612133Af0a363dD686534c2dA7";
-
 export type KnownAmplifier = {
 	address: Address;
 	chainId: ChainId;
-	isTest?: boolean;
 };
 
 // All deployed UniswapAmplifier contracts, shown in the overview table at /amplifier.
 export const KNOWN_AMPLIFIERS: KnownAmplifier[] = [
 	{ address: "0xa1304E5Aaf83CDB7c2b367F50B99Bb0647ED8C58", chainId: mainnet.id },
 	{ address: "0x15CE921192ad967Eb65ea1cc508DfA21120F0d8F", chainId: optimism.id },
-	{ address: TEST_AMPLIFIER, chainId: mainnet.id, isTest: true },
 ];
-
-export const isTestAmplifier = (address: Address | undefined): boolean =>
-	address != undefined && address.toLowerCase() === TEST_AMPLIFIER.toLowerCase();
 
 export const getAmplifierChain = (chainId: number): SupportedChain =>
 	(SupportedChainsMap[chainId as ChainId] ?? mainnet) as SupportedChain;
