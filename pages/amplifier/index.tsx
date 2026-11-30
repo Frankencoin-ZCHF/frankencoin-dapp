@@ -82,13 +82,10 @@ function AmplifierDetails({ amplifier, chainId, overwrite }: DetailsProps) {
 
 	if (stats.invalid) {
 		return (
-			<AppCard>
-				<div className="text-lg font-bold text-center mt-4">Uniswap Amplifier</div>
-				<div>
-					The contract <AppLink className="" label={shortenAddress(amplifier)} href={amplifierUrl} external={true} /> does not
-					seem to be a UniswapAmplifier on {chain.name}.
-				</div>
-			</AppCard>
+			<AmplifierNotice title="Not an Amplifier">
+				The contract <AppLink className="" label={shortenAddress(amplifier)} href={amplifierUrl} external={true} /> does not seem to
+				be a UniswapAmplifier on {chain.name}.
+			</AmplifierNotice>
 		);
 	}
 
@@ -190,7 +187,8 @@ function AmplifierDetails({ amplifier, chainId, overwrite }: DetailsProps) {
 	);
 }
 
-function AmplifierOverview() {
+// page frame shown if no individual amplifier is displayed
+function AmplifierOverview({ children }: { children: React.ReactNode }) {
 	return (
 		<>
 			<Head>
@@ -203,20 +201,15 @@ function AmplifierOverview() {
 					amplifier to see its positions and to create your own.
 				</div>
 			</AppTitle>
-			<div className="mt-4">
-				<AmplifierOverviewTable />
-			</div>
+			<div className="mt-4">{children}</div>
 		</>
 	);
 }
 
-// shown instead of the details if there is no approved amplifier to display
+// shown instead of the table if there is no approved amplifier to display
 function AmplifierNotice({ title, children }: { title: string; children: React.ReactNode }) {
 	return (
-		<>
-			<Head>
-				<title>Frankencoin - Amplifier</title>
-			</Head>
+		<AmplifierOverview>
 			<AppCard>
 				<div className="text-lg font-bold text-center mt-4">{title}</div>
 				<div className="text-center text-text-secondary">{children}</div>
@@ -224,7 +217,7 @@ function AmplifierNotice({ title, children }: { title: string; children: React.R
 					Show Amplifiers
 				</AppButton>
 			</AppCard>
-		</>
+		</AmplifierOverview>
 	);
 }
 
@@ -262,7 +255,13 @@ export default function AmplifierPage() {
 
 	if (!router.isReady) return null;
 	// the overview is only shown if no contract was asked for, not as a fallback for a broken address
-	if (router.query.contract === undefined) return <AmplifierOverview />;
+	if (router.query.contract === undefined) {
+		return (
+			<AmplifierOverview>
+				<AmplifierOverviewTable />
+			</AmplifierOverview>
+		);
+	}
 	if (!amplifier) {
 		return <AmplifierNotice title="Invalid Address">The provided contract address is not a valid address.</AmplifierNotice>;
 	}
