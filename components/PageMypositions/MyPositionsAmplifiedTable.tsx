@@ -18,6 +18,10 @@ import {
 	getAmplifierChain,
 } from "../../utils/amplifierConstants";
 
+// unlike the states, this option does not narrow the list but reveals rows which are hidden by default
+const SHOW_ZERO_BORROWED = "Show Zero Borrowed";
+const FILTER_CATEGORIES = [...Object.values(AMPLIFIER_STATES), SHOW_ZERO_BORROWED];
+
 export default function MyPositionsAmplifiedTable() {
 	const headers = ["Position", "Chain", "Expiration", "Borrowed"];
 	const [tab, setTab] = useState<string>(headers[2]);
@@ -48,11 +52,15 @@ export default function MyPositionsAmplifiedTable() {
 	});
 
 	const query = searchQuery.trim().toLowerCase();
-	const list = entries.filter(({ position, amplifier, pair, chain, state }) => {
+	const showZeroBorrowed = activeStates.includes(SHOW_ZERO_BORROWED);
+	const selectedStates = activeStates.filter((s) => s !== SHOW_ZERO_BORROWED);
+	const matches = entries.filter(({ position, amplifier, pair, chain, state }) => {
 		if (activeChains.length > 0 && !activeChains.includes(chain)) return false;
-		if (activeStates.length > 0 && !activeStates.includes(state)) return false;
+		if (selectedStates.length > 0 && !selectedStates.includes(state)) return false;
 		return !query || [pair, chain, position.address, amplifier.address].some((v) => v.toLowerCase().includes(query));
 	});
+
+	const list = matches.filter(({ position }) => showZeroBorrowed || position.borrowed > 0n);
 
 	list.sort((a, b) => {
 		if (tab === headers[0]) return a.pair.localeCompare(b.pair);
@@ -72,6 +80,7 @@ export default function MyPositionsAmplifiedTable() {
 	};
 
 	const emptyText = () => {
+		if (matches.length > 0) return `Positions with zero borrowed are hidden. Select "${SHOW_ZERO_BORROWED}" in the filter to see them.`;
 		if (positions.length > 0) return "No positions match your search.";
 		if (account && isLoading) return "Loading amplified positions...";
 		return (account && error) || "You do not have any amplified positions yet.";
@@ -95,7 +104,7 @@ export default function MyPositionsAmplifiedTable() {
 				filterOptions={AMPLIFIER_CHAIN_OPTIONS}
 				activeFilters={activeChains}
 				onFiltersChange={setActiveChains}
-				customCategories={Object.values(AMPLIFIER_STATES)}
+				customCategories={FILTER_CATEGORIES}
 				customCategoriesTitle="State"
 				activeCustomCategories={activeStates}
 				onCustomCategoriesChange={setActiveStates}
@@ -117,9 +126,9 @@ export default function MyPositionsAmplifiedTable() {
 								link={`${amplifierPageLink(amplifier)}${overwrite ? `&address=${overwrite}` : ""}`}
 							/>
 						))}
-						{error ? <TableRowEmpty>{error}</TableRowEmpty> : <></>}
 					</>
 				)}
+				{error && positions.length > 0 ? <TableRowEmpty>{error}</TableRowEmpty> : <></>}
 			</TableBody>
 		</Table>
 	);
