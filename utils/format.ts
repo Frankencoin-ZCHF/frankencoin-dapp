@@ -10,6 +10,14 @@ export const toTimestamp = (value: Date) => {
 	return Math.floor(value.getTime() / 1000);
 };
 
+// Token symbols and names come from arbitrary contracts, so they are untrusted input.
+// Use escapeHtml for every such value that is interpolated into an HTML string.
+export const escapeHtml = (value: string): string => value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+// ApexCharts renders labels and series names via innerHTML in tooltips and legends, but as
+// plain text elsewhere, where entities would show up literally. So markup characters are removed.
+export const sanitizeChartLabel = (value: string): string => value.replace(/[&<>"']/g, "");
+
 export enum FormatType {
 	"us",
 	"tiny",

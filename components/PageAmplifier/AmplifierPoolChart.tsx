@@ -4,7 +4,7 @@ import { useConnection } from "wagmi";
 import AppCard from "@components/AppCard";
 import { AmplifierPriceView, AmplifierStats, formatForexDeviation } from "../../hooks/useAmplifier";
 import { AmplifiedPositionInfo } from "../../hooks/useAmplifiedPositions";
-import { FormatType, formatCurrency, shortenAddress } from "@utils";
+import { FormatType, escapeHtml, formatCurrency, shortenAddress } from "@utils";
 import { getAmountsForLiquidity, getSqrtRatioAtTick } from "../../utils/uniswapV3Math";
 
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
@@ -294,11 +294,13 @@ export default function AmplifierPoolChart({ stats, priceView, positions, overwr
 										return `<div style="display:flex;align-items:center;gap:6px;margin-top:2px;">
 											<span style="width:8px;height:8px;border-radius:2px;background:${block.isOwn ? OWN_COLOR : OTHER_COLOR};"></span>
 											<span>${shortenAddress(block.address)}</span>
-											<span style="margin-left:auto;padding-left:12px;font-weight:500;">${formatCurrency(block.value, 0, 0, FormatType.us)} ${valueUnit}</span>
+											<span style="margin-left:auto;padding-left:12px;font-weight:500;">${formatCurrency(block.value, 0, 0, FormatType.us)} ${escapeHtml(
+											valueUnit
+										)}</span>
 										</div>`;
 									})
 									.join("");
-								const header = `${formatPrice(x)} ${priceUnit}`;
+								const header = `${formatPrice(x)} ${escapeHtml(priceUnit)}`;
 								return `<div style="padding:8px 12px;font-size:12px;min-width:200px;">
 									<div style="font-weight:600;margin-bottom:4px;">${header}</div>
 									${rows || `<div style="color:#6B7280;">No liquidity at this price</div>`}
