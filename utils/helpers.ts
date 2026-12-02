@@ -1,6 +1,9 @@
 import { Hash } from "viem";
 import { ADDRESS, ChainId, SupportedChain, SupportedChains } from "@frankencoin/zchf";
-import { CONFIG, WAGMI_CHAIN, WAGMI_CHAINS } from "../app.config";
+import { CONFIG, WAGMI_CHAIN } from "../app.config";
+
+// all chains incl. retired ones, so old links and transactions keep resolving
+const ALL_CHAINS = Object.values(SupportedChains);
 import path from "path";
 import { toast } from "react-toastify";
 
@@ -24,11 +27,11 @@ export const TxUrl = (hash: Hash, chain: SupportedChain = SupportedChains["mainn
 };
 
 export const getChain = (id: ChainId) => {
-	return WAGMI_CHAINS.find((c) => c.id == id) ?? WAGMI_CHAIN;
+	return ALL_CHAINS.find((c) => c.id == id) ?? WAGMI_CHAIN;
 };
 
 export const getChainByName = (name: string) => {
-	return WAGMI_CHAINS.find((c) => c.name.toLowerCase() == name.toLowerCase()) ?? WAGMI_CHAIN;
+	return ALL_CHAINS.find((c) => c.name.toLowerCase() == name.toLowerCase()) ?? WAGMI_CHAIN;
 };
 
 export const getChainByChainSelector = (selector: string | bigint) => {

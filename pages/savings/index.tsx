@@ -19,7 +19,7 @@ import { useAppKitNetwork } from "@reown/appkit/react";
 import { ADDRESS, ChainId } from "@frankencoin/zchf";
 import { mainnet } from "viem/chains";
 import { AppKitNetwork } from "@reown/appkit/networks";
-import { WAGMI_CHAINS } from "../../app.config";
+import { WAGMI_CHAINS, isRetiredChain } from "../../app.config";
 
 export default function SavingsPage() {
 	const { status } = useSelector((state: RootState) => state.savings.savingsInfo);
@@ -60,7 +60,9 @@ export default function SavingsPage() {
 			targetChainToCheck = "Arbitrum One";
 		}
 
-		const targetChain = getChainByName(targetChainToCheck);
+		const resolved = getChainByName(targetChainToCheck);
+		// a link to a retired chain falls back to the current chain
+		const targetChain = isRetiredChain(resolved.id) ? getChain(chainId) : resolved;
 
 		if (targetChain.id != chainId) {
 			AppKitNetwork.switchNetwork(targetChain as AppKitNetwork);
@@ -87,7 +89,7 @@ export default function SavingsPage() {
 
 			<AppTitle title={`Earn`}>
 				<div className={`text-text-secondary`}>
-					Earn interest on your Frankencoins - supported on all eight chains. Already more than{" "}
+					Earn interest on your Frankencoins - supported on all six chains. Already more than{" "}
 					{Math.floor(totalBalance / 1000000)} million ZCHF saved. Want a single tradable token instead? Check out the{" "}
 					<AppLink className="" label="Savings Vault" href={`/savings/vault`} />.
 				</div>

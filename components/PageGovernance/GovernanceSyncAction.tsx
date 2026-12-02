@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { waitForTransactionReceipt, writeContract, readContract } from "wagmi/actions";
-import { WAGMI_CONFIG, WAGMI_CHAINS } from "../../app.config";
+import { WAGMI_CONFIG, WAGMI_CHAINS, isRetiredChain } from "../../app.config";
 import { toast } from "react-toastify";
 import { formatCurrency } from "@utils";
 import { renderErrorTxToast, TxToast } from "@components/TxToast";
@@ -32,7 +32,7 @@ export default function GovernanceSyncAction({ targetChainId, voters, disabled, 
 	const targetChainSelector = BigInt((ADDRESS as any)[targetChainId]?.chainSelector ?? 0);
 	const receiverAddress = (ADDRESS as any)[targetChainId]?.[isFcs ? "bridgedVotes" : "ccipBridgedGovernance"] as Address | undefined;
 
-	const isReady = !!receiverAddress && targetChainSelector > 0n && voters.length > 0;
+	const isReady = !isRetiredChain(targetChainId) && !!receiverAddress && targetChainSelector > 0n && voters.length > 0;
 
 	const handleOnClick = async function (e: any) {
 		e.preventDefault();

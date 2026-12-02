@@ -3,7 +3,7 @@
 import { ApolloClient, InMemoryCache } from "@apollo/client";
 import { cookieStorage, createStorage, http } from "@wagmi/core";
 import { injected, coinbaseWallet, safe } from "@wagmi/connectors";
-import { mainnet, polygon, Chain, arbitrum, optimism, avalanche, gnosis, sonic, base, AppKitNetwork } from "@reown/appkit/networks";
+import { mainnet, polygon, Chain, arbitrum, optimism, gnosis, base, AppKitNetwork } from "@reown/appkit/networks";
 import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
 import axios from "axios";
 import { Address } from "viem";
@@ -52,7 +52,11 @@ export const FRANKENCOIN_API_CLIENT = axios.create({
 
 // WAGMI CONFIG
 export const WAGMI_CHAIN = SupportedChains["mainnet"];
-export const WAGMI_CHAINS = Object.values(SupportedChains);
+// Avalanche (43114) and Sonic (146) are retired: their CCIP lanes are removed, so a transfer would burn tokens
+// without delivery. The chains stay in @frankencoin/zchf for history; the app only stops offering them.
+export const RETIRED_CHAIN_IDS: number[] = [43114, 146];
+export const isRetiredChain = (chainId: number): boolean => RETIRED_CHAIN_IDS.includes(chainId);
+export const WAGMI_CHAINS = Object.values(SupportedChains).filter((c) => !isRetiredChain(c.id));
 export const WAGMI_METADATA = {
 	name: "Frankencoin",
 	description: "Frankencoin Frontend Application",
@@ -67,9 +71,7 @@ export const WAGMI_ADAPTER = new WagmiAdapter({
 		[optimism.id]: http(`https://opt-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
 		[arbitrum.id]: http(`https://arb-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
 		[base.id]: http(`https://base-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
-		[avalanche.id]: http(`https://avax-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
 		[gnosis.id]: http(`https://gnosis-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
-		[sonic.id]: http(`https://sonic-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
 	},
 	batch: {
 		multicall: {

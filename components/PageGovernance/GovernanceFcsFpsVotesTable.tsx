@@ -7,12 +7,13 @@ import TableBody from "../Table/TableBody";
 import TableRow from "../Table/TableRow";
 import ChainLogo from "@components/ChainLogo";
 import GovernanceSyncAction from "./GovernanceSyncAction";
+import { isRetiredChain } from "../../app.config";
 import { QUORUM_RATIO } from "@hooks";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBolt } from "@fortawesome/free-solid-svg-icons";
 import { formatCurrency } from "@utils";
 
-const SIDE_CHAIN_IDS = SupportedChainIds.filter((id) => id !== mainnet.id) as ChainIdSide[];
+const SIDE_CHAIN_IDS = SupportedChainIds.filter((id) => id !== mainnet.id && !isRetiredChain(id)) as ChainIdSide[];
 const FCS = ADDRESS[mainnet.id].fcs;
 
 // The share of all FPS votes that the FCS contract holds, per chain. A chain only recognises FCS veto power

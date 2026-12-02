@@ -3,7 +3,7 @@ import TableRow from "../Table/TableRow";
 import { formatCurrency, normalizeAddress, shortenAddress } from "../../utils/format";
 import { useEffect, useState } from "react";
 import { waitForTransactionReceipt, writeContract, readContract } from "wagmi/actions";
-import { WAGMI_CONFIG } from "../../app.config";
+import { WAGMI_CONFIG, isRetiredChain } from "../../app.config";
 import { ADDRESS, ChainSide, EquityABI, LeadrateSenderABI, SavingsABI } from "@frankencoin/zchf";
 import { LeadrateProposedOpen } from "@frankencoin/api";
 import AppButton from "@components/AppButton";
@@ -61,6 +61,7 @@ export default function GovernanceLeadrateRow({ headers, tab, proposal }: Props)
 		const _targets: Address[] = [];
 
 		for (const chain of Object.values(ChainSide)) {
+			if (isRetiredChain(chain.id)) continue;
 			_chainSelectors.push(BigInt(ADDRESS[chain.id].chainSelector));
 			_targets.push(ADDRESS[chain.id].ccipBridgedSavings);
 		}
