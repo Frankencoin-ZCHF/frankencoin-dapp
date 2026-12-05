@@ -15,6 +15,7 @@ import AmplifierPositionRemoveDialog from "@components/PageAmplifier/AmplifierPo
 import AmplifierPositionCollectDialog from "@components/PageAmplifier/AmplifierPositionCollectDialog";
 import AmplifierPositionCreateDialog from "@components/PageAmplifier/AmplifierPositionCreateDialog";
 import AmplifierOverviewTable from "@components/PageAmplifier/AmplifierOverviewTable";
+import DexLiquidityChart from "@components/PageAmplifier/DexLiquidityChart";
 import AppSelect from "@components/AppSelect";
 import { AmplifiedPositionInfo, useAmplifier, useAmplifiedPositions, useChfUsdRate, useContractUrl } from "@hooks";
 import { getPriceView } from "../../hooks/useAmplifier";
@@ -44,6 +45,17 @@ export default function AmplifierPage() {
 		setPriceBase(base);
 		localStorage.setItem("amplifier-price-base", base);
 	};
+	const priceBaseSelect = (
+		<AppSelect
+			className="w-40"
+			options={[
+				{ value: "CHF", label: "Base CHF" },
+				{ value: "USD", label: "Base USD" },
+			]}
+			value={priceBase}
+			onChange={changePriceBase}
+		/>
+	);
 
 	// positions created in this session, remembered across navigation because
 	// the Aktionariat API only picks up new contracts with a delay
@@ -87,6 +99,19 @@ export default function AmplifierPage() {
 				<div className="mt-4">
 					<AmplifierOverviewTable />
 				</div>
+
+				{/* Section DEX Liquidity */}
+				<AppTitle title="DEX Liquidity" actions={priceBaseSelect}>
+					<div className="text-text-secondary">
+						The liquidity for trading ZCHF against dollar tokens on decentralized exchanges, by the price at which it is
+						available. The area of each color is the capital the exchange holds for trades in that price range: dollars that buy
+						ZCHF where ZCHF is cheaper than now, and ZCHF that is sold where it is more expensive. The vertical lines mark the
+						price at which each pool trades now. The legend states the total capital in the pools.
+					</div>
+				</AppTitle>
+				<div className="mt-4">
+					<DexLiquidityChart inverted={priceBase === "USD"} usdPerChf={forex.usdPerChf} />
+				</div>
 			</>
 		);
 	}
@@ -110,20 +135,7 @@ export default function AmplifierPage() {
 			</Head>
 
 			{/* Section Amplifier Overview */}
-			<AppTitle
-				title="Uniswap Amplifier"
-				actions={
-					<AppSelect
-						className="w-40"
-						options={[
-							{ value: "CHF", label: "Base CHF" },
-							{ value: "USD", label: "Base USD" },
-						]}
-						value={priceBase}
-						onChange={changePriceBase}
-					/>
-				}
-			>
+			<AppTitle title="Uniswap Amplifier" actions={priceBaseSelect}>
 				<div className="text-text-secondary">
 					The <AppLink className="" label="amplifier" href={amplifierUrl} external={true} /> lets you provide liquidity to the{" "}
 					<AppLink
