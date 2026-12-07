@@ -16,6 +16,7 @@ import AmplifierPositionRemoveDialog from "@components/PageAmplifier/AmplifierPo
 import AmplifierPositionCollectDialog from "@components/PageAmplifier/AmplifierPositionCollectDialog";
 import AmplifierPositionCreateDialog from "@components/PageAmplifier/AmplifierPositionCreateDialog";
 import AmplifierOverviewTable from "@components/PageAmplifier/AmplifierOverviewTable";
+import DexLiquidityChart from "@components/PageAmplifier/DexLiquidityChart";
 import AppSelect from "@components/AppSelect";
 import {
 	AmplifiedPositionInfo,
@@ -36,6 +37,32 @@ interface DetailsProps {
 	overwrite?: Address;
 }
 
+function usePriceBase() {
+	// base currency of the displayed numbers: CHF (prices as ZCHF per USD, the default)
+	// or USD (prices as USD per ZCHF), remembered across visits
+	const [priceBase, setPriceBase] = useState("CHF");
+	useEffect(() => {
+		if (localStorage.getItem("amplifier-price-base") === "USD") setPriceBase("USD");
+	}, []);
+	const changePriceBase = (base: string) => {
+		setPriceBase(base);
+		localStorage.setItem("amplifier-price-base", base);
+	};
+	const priceBaseSelect = (
+		<AppSelect
+			className="w-40"
+			options={[
+				{ value: "CHF", label: "Base CHF" },
+				{ value: "USD", label: "Base USD" },
+			]}
+			value={priceBase}
+			onChange={changePriceBase}
+		/>
+	);
+
+	return { priceBase, priceBaseSelect };
+}
+
 // only to be rendered for approved amplifiers, as it reads from and transacts with the contract
 function AmplifierDetails({ amplifier, chainId, overwrite }: DetailsProps) {
 	const chain = getAmplifierChain(chainId);
@@ -43,17 +70,8 @@ function AmplifierDetails({ amplifier, chainId, overwrite }: DetailsProps) {
 	const stats = useAmplifier(amplifier, chainId);
 	const forex = useChfUsdRate();
 
-	// base currency of the displayed numbers: CHF (prices as ZCHF per USD, the default)
-	// or USD (prices as USD per ZCHF), remembered across visits
-	const [priceBase, setPriceBase] = useState("CHF");
-	useEffect(() => {
-		if (localStorage.getItem("amplifier-price-base") === "USD") setPriceBase("USD");
-	}, []);
+	const { priceBase, priceBaseSelect } = usePriceBase();
 	const priceView = getPriceView(stats, priceBase === "USD", forex.usdPerChf);
-	const changePriceBase = (base: string) => {
-		setPriceBase(base);
-		localStorage.setItem("amplifier-price-base", base);
-	};
 
 	// positions created in this session, remembered across navigation because
 	// the Aktionariat API only picks up new contracts with a delay
@@ -96,20 +114,7 @@ function AmplifierDetails({ amplifier, chainId, overwrite }: DetailsProps) {
 			</Head>
 
 			{/* Section Amplifier Overview */}
-			<AppTitle
-				title="Uniswap Amplifier"
-				actions={
-					<AppSelect
-						className="w-40"
-						options={[
-							{ value: "CHF", label: "Base CHF" },
-							{ value: "USD", label: "Base USD" },
-						]}
-						value={priceBase}
-						onChange={changePriceBase}
-					/>
-				}
-			>
+			<AppTitle title="Uniswap Amplifier" actions={priceBaseSelect}>
 				<div className="text-text-secondary">
 					The <AppLink className="" label="amplifier" href={amplifierUrl} external={true} /> lets you provide liquidity to the{" "}
 					<AppLink
@@ -206,6 +211,28 @@ function AmplifierOverview({ children }: { children: React.ReactNode }) {
 	);
 }
 
+// liquidity of ZCHF on the decentralized exchanges, shown below the overview table
+function DexLiquiditySection() {
+	const forex = useChfUsdRate();
+	const { priceBase, priceBaseSelect } = usePriceBase();
+
+	return (
+		<>
+			<AppTitle title="DEX Liquidity" actions={priceBaseSelect}>
+				<div className="text-text-secondary">
+					The liquidity for trading ZCHF against dollar tokens on decentralized exchanges, by the price at which it is available.
+					The area of each color is the capital the exchange holds for trades in that price range: dollars that buy ZCHF where
+					ZCHF is cheaper than now, and ZCHF that is sold where it is more expensive. The vertical lines mark the price at which
+					each pool trades now. The legend states the total capital in the pools.
+				</div>
+			</AppTitle>
+			<div className="mt-4">
+				<DexLiquidityChart inverted={priceBase === "USD"} usdPerChf={forex.usdPerChf} />
+			</div>
+		</>
+	);
+}
+
 // shown instead of the table if there is no approved amplifier to display
 function AmplifierNotice({ title, children }: { title: string; children: React.ReactNode }) {
 	return (
@@ -259,6 +286,7 @@ export default function AmplifierPage() {
 		return (
 			<AmplifierOverview>
 				<AmplifierOverviewTable />
+				<DexLiquiditySection />
 			</AmplifierOverview>
 		);
 	}

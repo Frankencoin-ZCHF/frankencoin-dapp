@@ -41,25 +41,25 @@ export function buildRevenue(e: Earnings | null): Category[] {
 	// the Other line is a residual: hide it while its value (shown as a negative) is still larger than -1 ZCHF
 	const hasOtherLosses = -e.otherLossClaims <= -1;
 	return [
-		category("Trading Revenue", [
+		category("Trading", [
 			{ label: "Invest Spread", value: e.investFees },
 			{ label: "Redeem Spread", value: e.redeemFees },
 			{ label: "Discount Spread", value: e.fcsRedemptionFees ?? 0 },
 		]),
-		category("Interest Revenue", [
+		category("Interest", [
 			// includes all profit claims not attributed elsewhere, mainly position interest
-			{ label: "Interest Claims", value: e.otherProfitClaims },
-			{ label: "Interest Spend", value: -e.savingsInterestCosts },
+			{ label: "Received", value: e.otherProfitClaims },
+			{ label: "Paid", value: -e.savingsInterestCosts },
 		]),
-		category("Challenge Revenue", [
-			{ label: "Challenge Profits", value: e.challengeProfits ?? 0 },
-			{ label: "Challenge Losses", value: -(e.challengeLosses ?? 0) },
+		category("Auctions", [
+			{ label: "Auction Profits", value: e.challengeProfits ?? 0 },
+			{ label: "Auction Losses", value: -(e.challengeLosses ?? 0) },
 			{ label: "Forced Sale Profits", value: e.forcedSaleProfits ?? 0, hideIfZero: true },
 			{ label: "Forced Sale Losses", value: -(e.forcedSaleLosses ?? 0), hideIfZero: true },
 		]),
-		category("Proposal Revenue", [
-			{ label: "Position Proposals", value: e.positionProposalFees },
-			{ label: "Minter Proposals", value: e.minterProposalFees },
+		category("Proposals", [
+			{ label: "New collaterals", value: e.positionProposalFees },
+			{ label: "Minting modules", value: e.minterProposalFees },
 		]),
 		...(hasOtherLosses ? [category("Other", [{ label: "Other Loss Claims", value: -e.otherLossClaims }])] : []),
 	].sort((a, b) => b.total - a.total);

@@ -69,7 +69,7 @@ export type AmplifierPriceView = {
 
 // How far the pool values ZCHF from its CHF forex value, as a suffix like " (-0.28%)" (+ above,
 // - below), independent of the displayed orientation. Empty while the forex rate is unknown.
-export const formatForexDeviation = (priceView: AmplifierPriceView): string => {
+export const formatForexDeviation = (priceView: Pick<AmplifierPriceView, "inverted" | "current" | "forex">): string => {
 	if (priceView.forex <= 0 || priceView.current <= 0) return "";
 	const ratio = priceView.inverted ? priceView.current / priceView.forex : priceView.forex / priceView.current;
 	const percent = (ratio - 1) * 100;

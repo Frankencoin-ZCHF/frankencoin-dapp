@@ -101,7 +101,7 @@ export default function PositionRollerTable({ position, challengeSize }: Positio
 	});
 
 	const sorted: PositionQuery[] = sortPositions({
-		positions: matchingPositions,
+		positions: uniqueTargets(matchingPositions, position),
 		prices,
 		headers,
 		tab,
@@ -164,6 +164,32 @@ export default function PositionRollerTable({ position, challengeSize }: Positio
 			</TableBody>
 		</Table>
 	);
+}
+
+// Targets with the same original, liquidation price and maturity offer the same terms, so one of them suffices for
+// rolling and one for merging. Of those, the one that is out of its cooldown first is kept, then the oldest.
+function uniqueTargets(targets: PositionQuery[], source: PositionQuery): PositionQuery[] {
+	const now = Date.now() / 1000;
+	const unique = new Map<string, PositionQuery>();
+
+	for (const target of targets) {
+		const isMerge = normalizeAddress(target.owner) === normalizeAddress(source.owner);
+		const key = [normalizeAddress(target.original), target.price, target.expiration, isMerge].join("_");
+		const kept = unique.get(key);
+		if (!kept) {
+			unique.set(key, target);
+			continue;
+		}
+
+		// a cooldown that has passed is as good as none
+		const readyDiff = Math.max(target.cooldown, now) - Math.max(kept.cooldown, now);
+		const createdDiff = target.created - kept.created;
+		const isPreferred =
+			readyDiff != 0 ? readyDiff < 0 : createdDiff != 0 ? createdDiff < 0 : target.position.localeCompare(kept.position) < 0;
+		if (isPreferred) unique.set(key, target);
+	}
+
+	return Array.from(unique.values());
 }
 
 type SortPositions = {

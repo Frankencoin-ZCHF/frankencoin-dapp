@@ -39,7 +39,6 @@ interface Props {
 export default function AuctionBidAction({ position, challenge, auctionPrice, onBidSuccess }: Props) {
 	const [isInit, setInit] = useState(false);
 	const [amount, setAmount] = useState<bigint>(0n);
-	const [error, setError] = useState("");
 	const [isBidding, setBidding] = useState(false);
 	const [userBalance, setUserBalance] = useState<bigint>(0n);
 
@@ -72,27 +71,11 @@ export default function AuctionBidAction({ position, challenge, auctionPrice, on
 	useEffect(() => {
 		if (isInit) return;
 
-		const _amount = challenge.size - challenge.filledSize;
-		setAmount(_amount);
+		// @dev: the api delivers these as strings, convert before subtracting to stay exact
+		setAmount(BigInt(challenge.size) - BigInt(challenge.filledSize));
 
 		setInit(true);
 	}, [isInit, challenge]);
-
-	// Validate after data is fetched
-	useEffect(() => {
-		if (!isInit) return;
-
-		const remaining = BigInt(challenge.size) - BigInt(challenge.filledSize);
-		const expected = (BigInt(amount) * auctionPrice) / parseEther("1");
-
-		if (expected > userBalance) {
-			setError("Not enough ZCHF in your wallet to cover the expected costs.");
-		} else if (amount > remaining) {
-			setError("Expected winning collateral should be lower than remaining collateral.");
-		} else {
-			setError("");
-		}
-	}, [isInit, amount, auctionPrice, userBalance, challenge]);
 
 	const remainingSize = BigInt(challenge.size) - BigInt(challenge.filledSize);
 
@@ -102,9 +85,25 @@ export default function AuctionBidAction({ position, challenge, auctionPrice, on
 	const startMs = parseInt(challenge.start.toString()) * 1000;
 	const durationMs = parseInt(challenge.duration.toString()) * 1000;
 	const timeToExpiration = startMs >= position.expiration * 1000 ? 0 : position.expiration * 1000 - startMs;
-	const phase1Ms = Math.min(timeToExpiration, durationMs);
+	// @dev: only v1 cuts phase1 short at expiration, later versions always grant the full challenge period
+	const phase1Ms = position.version === 1 ? Math.min(timeToExpiration, durationMs) : durationMs;
 	const endTimeMs = startMs + phase1Ms + durationMs; // phase1 + phase2
 	const remainingMs = Math.max(0, endTimeMs - Date.now());
+
+	// @dev: during phase1, the hub lets challengers avert their own challenge without paying
+	const isChallenger = account.address !== undefined && normalizeAddress(account.address) === normalizeAddress(challenge.challenger);
+	const isFreeCancel = isChallenger && Date.now() <= startMs + phase1Ms;
+
+	const expectedZCHF = isFreeCancel ? 0n : (amount * auctionPrice) / parseEther("1");
+	const affordableSize = isFreeCancel || auctionPrice === 0n ? remainingSize : (userBalance * parseEther("1")) / auctionPrice;
+	const maxSize = affordableSize < remainingSize ? affordableSize : remainingSize;
+
+	let error = "";
+	if (expectedZCHF > userBalance) {
+		error = "Not enough ZCHF in your wallet to cover the expected costs.";
+	} else if (amount > remainingSize) {
+		error = "Expected winning collateral should be lower than remaining collateral.";
+	}
 
 	let marketReachedAt: string = "—";
 	let estimatedBlockStr: string = "—";
@@ -121,21 +120,8 @@ export default function AuctionBidAction({ position, challenge, auctionPrice, on
 		}
 	}
 
-	// @dev: issues with amount conversion from string input. Reconvert to bigint.
-	const expectedZCHF = (BigInt(amount) * auctionPrice) / parseEther("1");
-
 	const onChangeAmount = (value: string) => {
-		const valueBigInt = BigInt(value);
-		setAmount(valueBigInt);
-
-		const newExpectedZCHF = (BigInt(valueBigInt) * auctionPrice) / parseEther("1");
-		if (newExpectedZCHF > userBalance) {
-			setError("Not enough ZCHF in your wallet to cover the expected costs.");
-		} else if (amount > remainingSize) {
-			setError("Expected winning collateral should be lower than remaining collateral.");
-		} else if (error.length > 0) {
-			setError("");
-		}
+		setAmount(BigInt(value));
 	};
 
 	const handleBid = async () => {
@@ -152,7 +138,7 @@ export default function AuctionBidAction({ position, challenge, auctionPrice, on
 
 			const toastContent = [
 				{
-					title: `Bid Amount: `,
+					title: isFreeCancel ? `Cancel Amount: ` : `Bid Amount: `,
 					value: formatBigInt(amount, position.collateralDecimals) + " " + position.collateralSymbol,
 				},
 				{
@@ -167,14 +153,19 @@ export default function AuctionBidAction({ position, challenge, auctionPrice, on
 
 			await toast.promise(waitForTransactionReceipt(WAGMI_CONFIG, { hash: bidWriteHash, confirmations: 1 }), {
 				pending: {
-					render: <TxToast title={`Placing a bid`} rows={toastContent} />,
+					render: <TxToast title={isFreeCancel ? `Cancelling Challenge...` : `Placing a bid`} rows={toastContent} />,
 				},
 				success: {
-					render: <TxToast title="Successfully Placed Bid" rows={toastContent} />,
+					render: (
+						<TxToast
+							title={isFreeCancel ? "Successfully Cancelled Challenge" : "Successfully Placed Bid"}
+							rows={toastContent}
+						/>
+					),
 				},
 			});
 
-			track("auction_bid_placed", {
+			track(isFreeCancel ? "challenge_cancelled" : "auction_bid_placed", {
 				collateral: position.collateralSymbol,
 				amount: formatBigInt(amount, position.collateralDecimals),
 			});
@@ -191,12 +182,13 @@ export default function AuctionBidAction({ position, challenge, auctionPrice, on
 			<TokenInput
 				label=""
 				min={BigInt(position.minimumCollateral)}
-				max={remainingSize}
+				max={maxSize}
 				value={amount.toString()}
 				onChange={onChangeAmount}
 				digit={position.collateralDecimals}
 				symbol={position.collateralSymbol}
 				error={error}
+				note={isFreeCancel ? "As the challenger, you can cancel your challenge for free during phase 1." : undefined}
 				placeholder="Collateral Amount"
 				limitLabel="Available"
 				limitDigit={position.collateralDecimals}
@@ -258,12 +250,8 @@ export default function AuctionBidAction({ position, challenge, auctionPrice, on
 			</div>
 
 			<GuardSupportedChain chain={mainnet}>
-				<AppButton
-					disabled={amount == 0n || expectedZCHF > userBalance || error != ""}
-					isLoading={isBidding}
-					onClick={() => handleBid()}
-				>
-					Buy
+				<AppButton disabled={amount == 0n || error != ""} isLoading={isBidding} onClick={() => handleBid()}>
+					{isFreeCancel ? "Cancel Challenge" : "Buy"}
 				</AppButton>
 			</GuardSupportedChain>
 		</div>
