@@ -255,6 +255,9 @@ export type OwnedAmplifiedPosition = {
 	address: Address;
 	amplifierIndex: number; // index into the list of amplifiers passed to the hook
 	borrowed: bigint;
+	liquidity: bigint;
+	tickLow: number;
+	tickHigh: number;
 };
 
 export type OwnedAmplifiedPositionsResult = {
@@ -305,15 +308,26 @@ export const useOwnedAmplifiedPositions = (
 			return [
 				{ chainId, address, abi: AmplifiedPositionABI, functionName: "owner" } as const,
 				{ chainId, address, abi: AmplifiedPositionABI, functionName: "borrowed" } as const,
+				{ chainId, address, abi: AmplifiedPositionABI, functionName: "totalLiquidity" } as const,
+				{ chainId, address, abi: AmplifiedPositionABI, functionName: "tickLow" } as const,
+				{ chainId, address, abi: AmplifiedPositionABI, functionName: "tickHigh" } as const,
 			];
 		}),
 		query: { enabled: !!created && created.length > 0 },
 	});
 
 	const positions = (created ?? []).flatMap((position, i) => {
-		const owner = data?.[i * 2]?.result as Address | undefined;
+		const owner = data?.[i * 5]?.result as Address | undefined;
 		if (!data || !account || owner?.toLowerCase() !== account.toLowerCase()) return [];
-		return [{ ...position, borrowed: decodeBigIntCall(data[i * 2 + 1]) }];
+		return [
+			{
+				...position,
+				borrowed: decodeBigIntCall(data[i * 5 + 1]),
+				liquidity: decodeBigIntCall(data[i * 5 + 2]),
+				tickLow: Number(data[i * 5 + 3]?.result ?? 0),
+				tickHigh: Number(data[i * 5 + 4]?.result ?? 0),
+			},
+		];
 	});
 
 	const readFailed = isError || !!data?.some((d) => d.status === "failure");

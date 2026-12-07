@@ -29,7 +29,7 @@ import {
 } from "@hooks";
 import { getPriceView } from "../../hooks/useAmplifier";
 import { isDateExpired, shortenAddress } from "@utils";
-import { getAmplifierChain, resolveAmplifierChainId, uniswapChainSlug } from "../../utils/amplifierConstants";
+import { AMPLIFIER_PRICE_BASE_KEY, getAmplifierChain, resolveAmplifierChainId, uniswapChainSlug } from "../../utils/amplifierConstants";
 
 interface DetailsProps {
 	amplifier: Address;
@@ -42,11 +42,11 @@ function usePriceBase() {
 	// or USD (prices as USD per ZCHF), remembered across visits
 	const [priceBase, setPriceBase] = useState("CHF");
 	useEffect(() => {
-		if (localStorage.getItem("amplifier-price-base") === "USD") setPriceBase("USD");
+		if (localStorage.getItem(AMPLIFIER_PRICE_BASE_KEY) === "USD") setPriceBase("USD");
 	}, []);
 	const changePriceBase = (base: string) => {
 		setPriceBase(base);
-		localStorage.setItem("amplifier-price-base", base);
+		localStorage.setItem(AMPLIFIER_PRICE_BASE_KEY, base);
 	};
 	const priceBaseSelect = (
 		<AppSelect

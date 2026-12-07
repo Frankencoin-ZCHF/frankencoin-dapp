@@ -14,8 +14,10 @@ export const KNOWN_AMPLIFIERS: KnownAmplifier[] = [
 	{ address: "0x15CE921192ad967Eb65ea1cc508DfA21120F0d8F", chainId: optimism.id },
 ];
 
-export const getAmplifierChain = (chainId: number): SupportedChain =>
-	(SupportedChainsMap[chainId as ChainId] ?? mainnet) as SupportedChain;
+export const getAmplifierChain = (chainId: number): SupportedChain => (SupportedChainsMap[chainId as ChainId] ?? mainnet) as SupportedChain;
+
+// where the chosen price orientation is remembered, "USD" meaning USD per ZCHF
+export const AMPLIFIER_PRICE_BASE_KEY = "amplifier-price-base";
 
 // filter options of the searchable amplifier tables
 export const AMPLIFIER_CHAIN_OPTIONS = Array.from(new Set(KNOWN_AMPLIFIERS.map((a) => getAmplifierChain(a.chainId).name))).map((name) => ({

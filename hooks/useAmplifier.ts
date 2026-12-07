@@ -248,6 +248,9 @@ export type AmplifierOverview = {
 	invalid: boolean;
 	usdSymbol: string;
 	zchfSymbol: string;
+	zchfIsToken0: boolean;
+	usdDecimals: number; // 0 while unknown
+	sqrtPriceX96: bigint; // current price of the pool, 0 while unknown
 	expiration: bigint;
 	limit: bigint;
 	totalBorrowed: bigint;
@@ -266,16 +269,19 @@ export const useAmplifierOverviews = (amplifiers: { address: Address; chainId: n
 			{ chainId, address, abi: UniswapAmplifierABI, functionName: "EXPIRATION" } as const,
 			{ chainId, address, abi: UniswapAmplifierABI, functionName: "LIMIT" } as const,
 			{ chainId, address, abi: UniswapAmplifierABI, functionName: "totalBorrowed" } as const,
+			{ chainId, address, abi: UniswapAmplifierABI, functionName: "ZCHF_IS_TOKEN0" } as const,
+			{ chainId, address, abi: UniswapAmplifierABI, functionName: "UNISWAP_POOL" } as const,
 		]),
 		query: { enabled: amplifiers.length > 0 },
 	});
 
 	const configs = amplifiers.map((_, i) => {
-		const data = configData?.slice(i * 5, i * 5 + 5);
+		const data = configData?.slice(i * 7, i * 7 + 7);
 		const invalid = !!data && data.some((d) => d.status === "failure");
 		const zchf = (data?.[0]?.result as Address) || zeroAddress;
 		const usd = (data?.[1]?.result as Address) || zeroAddress;
-		return { data, invalid, zchf, usd, loaded: !!data && !invalid && usd !== zeroAddress };
+		const pool = (data?.[6]?.result as Address) || zeroAddress;
+		return { data, invalid, zchf, usd, pool, loaded: !!data && !invalid && usd !== zeroAddress };
 	});
 
 	// symbols of the valid amplifiers only; the others keep a zero address, which is skipped
@@ -283,6 +289,8 @@ export const useAmplifierOverviews = (amplifiers: { address: Address; chainId: n
 		contracts: configs.flatMap((config, i) => [
 			{ chainId: amplifiers[i].chainId, address: config.usd, abi: erc20Abi, functionName: "symbol" } as const,
 			{ chainId: amplifiers[i].chainId, address: config.zchf, abi: erc20Abi, functionName: "symbol" } as const,
+			{ chainId: amplifiers[i].chainId, address: config.usd, abi: erc20Abi, functionName: "decimals" } as const,
+			{ chainId: amplifiers[i].chainId, address: config.pool, abi: UniswapV3PoolABI, functionName: "slot0" } as const,
 		]),
 		query: { enabled: configs.some((config) => config.loaded) },
 	});
@@ -290,8 +298,11 @@ export const useAmplifierOverviews = (amplifiers: { address: Address; chainId: n
 	return configs.map((config, i) => ({
 		isLoading: configLoading || (config.loaded && symbolLoading),
 		invalid: config.invalid,
-		usdSymbol: symbolData?.[i * 2]?.result ? String(symbolData[i * 2].result) : "",
-		zchfSymbol: symbolData?.[i * 2 + 1]?.result ? String(symbolData[i * 2 + 1].result) : "ZCHF",
+		usdSymbol: symbolData?.[i * 4]?.result ? String(symbolData[i * 4].result) : "",
+		zchfSymbol: symbolData?.[i * 4 + 1]?.result ? String(symbolData[i * 4 + 1].result) : "ZCHF",
+		zchfIsToken0: Boolean(config.data?.[5]?.result),
+		usdDecimals: Number(symbolData?.[i * 4 + 2]?.result ?? 0),
+		sqrtPriceX96: BigInt((symbolData?.[i * 4 + 3]?.result as readonly [bigint] | undefined)?.[0] ?? 0),
 		expiration: config.data ? decodeBigIntCall(config.data[2]) : 0n,
 		limit: config.data ? decodeBigIntCall(config.data[3]) : 0n,
 		totalBorrowed: config.data ? decodeBigIntCall(config.data[4]) : 0n,
