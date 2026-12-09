@@ -23,12 +23,12 @@ interface Props {
 
 export default function ChallengeAction({ position, onChallengeSuccess }: Props) {
 	const [amount, setAmount] = useState(0n);
-	const [error, setError] = useState("");
 	const [isInit, setInit] = useState(false);
 	const [isApproving, setApproving] = useState(false);
 	const [isChallenging, setChallenging] = useState(false);
 	const [userAllowance, setUserAllowance] = useState(0n);
-	const [userBalance, setUserBalance] = useState(0n);
+	// @dev: undefined until fetched, so a balance that is still loading does not look like an empty wallet
+	const [userBalance, setUserBalance] = useState<bigint>();
 
 	const { data } = useLiveBlockNumber({ watch: true });
 	const account = useConnection();
@@ -83,6 +83,21 @@ export default function ChallengeAction({ position, onChallengeSuccess }: Props)
 	const _collBal: bigint = BigInt(position.collateralBalance);
 	const belowMinBalance: boolean = _collBal < BigInt(position.minimumCollateral);
 
+	const walletBalance: bigint = userBalance ?? 0n;
+	const maxAmount: bigint = walletBalance > _collBal ? _collBal : walletBalance;
+
+	// @dev: derived on every render, so it also covers the prefilled amount and balances that arrive later
+	let error = "";
+	if (isInit) {
+		if (userBalance !== undefined && amount > userBalance) {
+			error = `Not enough ${position.collateralSymbol} in your wallet.`;
+		} else if (amount > _collBal && !belowMinBalance) {
+			error = "Amount cannot be larger than the underlying position";
+		} else if (amount < BigInt(position.minimumCollateral) && !belowMinBalance) {
+			error = "Amount must be at least the minimum";
+		}
+	}
+
 	// ---------------------------------------------------------------------------
 	const onChangeAmount = (value: string) => {
 		let valueBigInt = BigInt(value);
@@ -90,15 +105,6 @@ export default function ChallengeAction({ position, onChallengeSuccess }: Props)
 			valueBigInt = _collBal;
 		}
 		setAmount(valueBigInt);
-		if (valueBigInt > userBalance) {
-			setError(`Not enough ${position.collateralSymbol} in your wallet.`);
-		} else if (valueBigInt > BigInt(position.collateralBalance) && !belowMinBalance) {
-			setError("Amount cannot be larger than the underlying position");
-		} else if (valueBigInt < BigInt(position.minimumCollateral) && !belowMinBalance) {
-			setError("Amount must be at least the minimum");
-		} else {
-			setError("");
-		}
 	};
 
 	const handleApprove = async () => {
@@ -198,7 +204,7 @@ export default function ChallengeAction({ position, onChallengeSuccess }: Props)
 			<TokenInput
 				symbol={position.collateralSymbol}
 				min={BigInt(position.minimumCollateral)}
-				max={userBalance > BigInt(position.collateralBalance) ? BigInt(position.collateralBalance) : userBalance}
+				max={maxAmount}
 				balanceLabel="Your balance:"
 				digit={position.collateralDecimals}
 				value={amount.toString()}
@@ -206,7 +212,7 @@ export default function ChallengeAction({ position, onChallengeSuccess }: Props)
 				error={error}
 				label="Amount"
 				placeholder="Collateral Amount"
-				limit={userBalance > BigInt(position.collateralBalance) ? BigInt(position.collateralBalance) : userBalance}
+				limit={maxAmount}
 				limitDigit={position.collateralDecimals}
 				limitLabel="Maximum"
 			/>
@@ -258,7 +264,7 @@ export default function ChallengeAction({ position, onChallengeSuccess }: Props)
 					needsApproval={userAllowance == 0n || amount > userAllowance}
 					isApproving={isApproving}
 					isActing={isChallenging}
-					disabled={!!error || amount == 0n}
+					disabled={!!error || amount == 0n || userBalance === undefined}
 					onApprove={() => handleApprove()}
 					onAction={() => handleChallenge()}
 				/>

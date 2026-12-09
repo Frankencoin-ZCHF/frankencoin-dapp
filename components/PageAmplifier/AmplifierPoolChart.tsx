@@ -1,4 +1,3 @@
-import dynamic from "next/dynamic";
 import { Address, formatUnits } from "viem";
 import { useConnection } from "wagmi";
 import AppCard from "@components/AppCard";
@@ -6,8 +5,7 @@ import { AmplifierPriceView, AmplifierStats, formatForexDeviation } from "../../
 import { AmplifiedPositionInfo } from "../../hooks/useAmplifiedPositions";
 import { FormatType, formatCurrency, shortenAddress } from "@utils";
 import { getAmountsForLiquidity, getSqrtRatioAtTick } from "../../utils/uniswapV3Math";
-
-const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
+import PriceDensityChart, { DensityLayer, PriceMarker, formatPrice } from "./PriceDensityChart";
 
 const OWN_COLOR = "#0F80F0"; // highlight: positions of the acting account
 const OTHER_COLOR = "#6B7280"; // de-emphasized context: everyone else's positions
@@ -69,16 +67,13 @@ export default function AmplifierPoolChart({ stats, priceView, positions, overwr
 			};
 		})
 		.filter((block) => block.value > 0 && block.density > 0)
-		.sort((a, b) => b.value - a.value); // stacked in series order, so the largest ends up at the bottom
+		.sort((a, b) => b.value - a.value); // stacked in this order, so the largest ends up at the bottom
 
 	// without any liquidity the chart still shows the price axis with its markers
 	const empty = blocks.length === 0;
 	// the markers alone cannot size the chart, so bail out only if even those are missing
 	if (empty && stats.minimumTick === stats.maximumTick && priceView.current <= 0) return null;
 
-	// breakpoints at every block edge; the step series hold their value until the next breakpoint.
-	// A dense, even grid is mixed in because Apex renders numeric x axes unreliably with only a
-	// handful of unevenly spaced data points.
 	const edges = blocks.flatMap((block) => [block.low, block.high]);
 	// the x axis spans exactly the amplifier's allowed price range, from its lower to its upper
 	// limit, even when the actual positions only occupy a narrow part of it
@@ -86,40 +81,50 @@ export default function AmplifierPoolChart({ stats, priceView, positions, overwr
 	const rangeLow = Math.min(...bounds);
 	const rangeHigh = Math.max(...bounds);
 	const hasRange = rangeLow > 0 && rangeHigh > rangeLow;
-	const markers = [priceView.current, priceView.anchor, priceView.forex, ...bounds].filter((price) => price > 0);
-	const span = Math.max(...edges, ...markers) - Math.min(...edges, ...markers);
-	const pad = span > 0 ? span * 0.05 : Math.max(...edges, ...markers) * 0.01;
-	const xMin = hasRange ? rangeLow : Math.min(...edges, ...markers) - pad;
-	const xMax = hasRange ? rangeHigh : Math.max(...edges, ...markers) + pad;
-	const grid = Array.from({ length: 61 }, (_, i) => xMin + ((xMax - xMin) * i) / 60);
-	const xs = Array.from(new Set([...grid, ...edges.filter((edge) => edge >= xMin && edge <= xMax)])).sort((a, b) => a - b);
+	const prices = [priceView.current, priceView.anchor, priceView.forex, ...bounds].filter((price) => price > 0);
+	const span = Math.max(...edges, ...prices) - Math.min(...edges, ...prices);
+	const pad = span > 0 ? span * 0.05 : Math.max(...edges, ...prices) * 0.01;
+	const xMin = hasRange ? rangeLow : Math.min(...edges, ...prices) - pad;
+	const xMax = hasRange ? rangeHigh : Math.max(...edges, ...prices) + pad;
 
-	// Apex garbles numeric x-axis labels when the values span less than ~1 (all ticks collapse
-	// to the minimum), so the data is plotted at a scaled-up x and scaled back in the labels
-	const xScale = Math.pow(10, Math.max(0, Math.ceil(2 - Math.log10(xMax - xMin))));
-
-	// Apex does not support numeric x axes on stacked charts, so the stacking is done manually:
-	// series i is the cumulative density of the blocks up to i, drawn back to front (the total
-	// first) with opaque fills, so each block remains visible as the band it adds to the stack.
-	const densityAt = (block: Block, x: number) => (x >= block.low && x < block.high ? block.density : 0);
-	const cumulative = blocks.map((_, i) => ({
-		name: shortenAddress(blocks[i].address),
-		data: xs.map((x) => [x * xScale, blocks.slice(0, i + 1).reduce((sum, block) => sum + densityAt(block, x), 0)] as [number, number]),
+	const colorOf = (block: Block) => (block.isOwn ? OWN_COLOR : OTHER_COLOR);
+	const isWithin = (block: Block, price: number) => price >= block.low && price < block.high;
+	const layers: DensityLayer[] = blocks.map((block) => ({
+		name: shortenAddress(block.address),
+		color: colorOf(block),
+		density: (low) => (isWithin(block, low) ? block.density : 0),
 	}));
-	// an all-zero placeholder series keeps Apex rendering the axes when there is nothing to stack
-	const series = empty ? [{ name: "", data: xs.map((x) => [x * xScale, 0] as [number, number]) }] : cumulative.slice().reverse();
-	const seriesColors = empty ? ["transparent"] : blocks.map((block) => (block.isOwn ? OWN_COLOR : OTHER_COLOR)).reverse();
+
+	const markers: PriceMarker[] = [
+		...(hasRange
+			? [
+					{ price: xMin, label: `Lower limit ${formatPrice(xMin)}`, color: LIMIT_COLOR, limit: "lower" as const },
+					{ price: xMax, label: `Upper limit ${formatPrice(xMax)}`, color: LIMIT_COLOR, limit: "upper" as const },
+			  ]
+			: []),
+		{
+			price: priceView.current,
+			label: `Current ${formatPrice(priceView.current)}${formatForexDeviation(priceView)}`,
+			color: PRICE_COLOR,
+		},
+		...(priceView.anchor > 0
+			? [
+					{
+						price: priceView.anchor,
+						label: `Anchor ${formatPrice(priceView.anchor)}`,
+						color: ANCHOR_COLOR,
+						dashed: true,
+						offsetY: 20,
+					},
+			  ]
+			: []),
+		...(priceView.forex > 0
+			? [{ price: priceView.forex, label: `Forex ${formatPrice(priceView.forex)}`, color: FOREX_COLOR, dashed: true, offsetY: 40 }]
+			: []),
+	];
 
 	const hasOwn = blocks.some((block) => block.isOwn);
 	const hasOther = blocks.some((block) => !block.isOwn);
-
-	const formatPrice = (value: number) => formatCurrency(value, 2, 4, FormatType.us);
-	const formatYLabel = (value: number) =>
-		value >= 1_000_000
-			? `${(value / 1_000_000).toFixed(1)}M`
-			: value >= 1_000
-			? `${Math.round(value / 1_000)}k`
-			: `${Math.round(value)}`;
 
 	return (
 		<AppCard>
@@ -155,160 +160,24 @@ export default function AmplifierPoolChart({ stats, priceView, positions, overwr
 				)}
 			</div>
 
-			<div className="-mx-2">
-				<ApexChart
-					type="area"
-					height={300}
-					options={{
-						chart: {
-							type: "area",
-							toolbar: { show: false },
-							zoom: { enabled: false },
-							background: "transparent",
-							animations: { enabled: false },
-							parentHeightOffset: 0,
-						},
-						colors: seriesColors,
-						stroke: { curve: "stepline", width: 1.5, colors: ["#FFFFFF"] },
-						fill: { type: "solid", opacity: 1 },
-						dataLabels: { enabled: false },
-						legend: { show: false },
-						grid: {
-							borderColor: "#E5E7EB",
-							xaxis: { lines: { show: false } },
-							yaxis: { lines: { show: true } },
-							padding: { left: 8, right: 16 },
-						},
-						xaxis: {
-							type: "numeric",
-							min: xMin * xScale,
-							max: xMax * xScale,
-							tickAmount: 6,
-							labels: {
-								formatter: (value: string) => formatPrice(Number(value) / xScale) ?? "",
-								style: { colors: "#6B7280", fontSize: "11px" },
-							},
-							axisBorder: { show: false },
-							axisTicks: { show: false },
-							title: { text: priceUnit, style: { color: "#6B7280", fontSize: "12px", fontWeight: 400 } },
-						},
-						yaxis: {
-							min: 0,
-							...(empty ? { max: 1, tickAmount: 1 } : {}),
-							labels: {
-								formatter: formatYLabel,
-								style: { colors: "#6B7280", fontSize: "11px" },
-							},
-							title: {
-								text: `Capital Density (${valueUnit} per unit of price)`,
-								style: { color: "#6B7280", fontSize: "12px", fontWeight: 400 },
-							},
-						},
-						annotations: {
-							xaxis: [
-								...(hasRange
-									? [
-											{
-												x: xMin * xScale,
-												borderColor: LIMIT_COLOR,
-												strokeDashArray: 0,
-												label: {
-													text: `Lower limit ${formatPrice(xMin)}`,
-													borderColor: LIMIT_COLOR,
-													orientation: "horizontal",
-													textAnchor: "start",
-													position: "top",
-													offsetY: -4,
-													style: { color: "#FFFFFF", background: LIMIT_COLOR, fontSize: "11px" },
-												},
-											},
-											{
-												x: xMax * xScale,
-												borderColor: LIMIT_COLOR,
-												strokeDashArray: 0,
-												label: {
-													text: `Upper limit ${formatPrice(xMax)}`,
-													borderColor: LIMIT_COLOR,
-													orientation: "horizontal",
-													textAnchor: "end",
-													position: "top",
-													offsetY: -4,
-													style: { color: "#FFFFFF", background: LIMIT_COLOR, fontSize: "11px" },
-												},
-											},
-									  ]
-									: []),
-								{
-									x: priceView.current * xScale,
-									borderColor: PRICE_COLOR,
-									strokeDashArray: 0,
-									label: {
-										text: `Current ${formatPrice(priceView.current)}${formatForexDeviation(priceView)}`,
-										borderColor: PRICE_COLOR,
-										orientation: "horizontal",
-										style: { color: "#FFFFFF", background: PRICE_COLOR, fontSize: "11px" },
-									},
-								},
-								...(priceView.anchor > 0
-									? [
-											{
-												x: priceView.anchor * xScale,
-												borderColor: ANCHOR_COLOR,
-												strokeDashArray: 4,
-												label: {
-													text: `Anchor ${formatPrice(priceView.anchor)}`,
-													borderColor: ANCHOR_COLOR,
-													orientation: "horizontal",
-													offsetY: 20,
-													style: { color: "#FFFFFF", background: ANCHOR_COLOR, fontSize: "11px" },
-												},
-											},
-									  ]
-									: []),
-								...(priceView.forex > 0
-									? [
-											{
-												x: priceView.forex * xScale,
-												borderColor: FOREX_COLOR,
-												strokeDashArray: 4,
-												label: {
-													text: `Forex ${formatPrice(priceView.forex)}`,
-													borderColor: FOREX_COLOR,
-													orientation: "horizontal",
-													offsetY: 40,
-													style: { color: "#FFFFFF", background: FOREX_COLOR, fontSize: "11px" },
-												},
-											},
-									  ]
-									: []),
-							],
-						},
-						tooltip: {
-							shared: true,
-							intersect: false,
-							custom: ({ dataPointIndex }: { dataPointIndex: number }) => {
-								const x = xs[dataPointIndex];
-								const rows = blocks
-									.map((block) => {
-										if (densityAt(block, x) <= 0) return "";
-										return `<div style="display:flex;align-items:center;gap:6px;margin-top:2px;">
-											<span style="width:8px;height:8px;border-radius:2px;background:${block.isOwn ? OWN_COLOR : OTHER_COLOR};"></span>
-											<span>${shortenAddress(block.address)}</span>
-											<span style="margin-left:auto;padding-left:12px;font-weight:500;">${formatCurrency(block.value, 0, 0, FormatType.us)} ${valueUnit}</span>
-										</div>`;
-									})
-									.join("");
-								const header = `${formatPrice(x)} ${priceUnit}`;
-								return `<div style="padding:8px 12px;font-size:12px;min-width:200px;">
-									<div style="font-weight:600;margin-bottom:4px;">${header}</div>
-									${rows || `<div style="color:#6B7280;">No liquidity at this price</div>`}
-								</div>`;
-							},
-						},
-					}}
-					series={series}
-				/>
-			</div>
+			<PriceDensityChart
+				layers={layers}
+				edges={edges}
+				xMin={xMin}
+				xMax={xMax}
+				markers={markers}
+				priceUnit={priceUnit}
+				valueUnit={valueUnit}
+				tooltipRows={(price) =>
+					blocks
+						.filter((block) => isWithin(block, price))
+						.map((block) => ({
+							color: colorOf(block),
+							label: shortenAddress(block.address),
+							value: `${formatCurrency(block.value, 0, 0, FormatType.us)} ${valueUnit}`,
+						}))
+				}
+			/>
 		</AppCard>
 	);
 }

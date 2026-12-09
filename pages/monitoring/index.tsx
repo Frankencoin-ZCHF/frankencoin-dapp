@@ -128,8 +128,7 @@ export default function Positions() {
 
 								<AppTitle title={`System Revenue`}>
 									<div className="text-text-secondary">
-										Where the income of the Frankencoin Shares comes from. Every source is shown net of its related
-										costs, with the largest contributors first.
+										The revenues of the Frankencoin system since its inception.
 									</div>
 								</AppTitle>
 

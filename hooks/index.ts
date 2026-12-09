@@ -25,6 +25,7 @@ export * from "./useAnalytics";
 export * from "./useAmplifier";
 export * from "./useAmplifiedPositions";
 export * from "./useAmplifierOverviewStats";
+export * from "./useDexLiquidity";
 export * from "./useForexRate";
 export * from "./useMigrationTokenBalances";
 export * from "./useMigrationQuotes";
@@ -33,10 +34,12 @@ export * from "./useSavingsReferrerMappings";
 export * from "./useSavingsAccounts";
 
 export * from "./usePositionLive";
+export * from "./useRollPreview";
 
 export * from "./useUnannouncedMinter";
 
 export * from "./useCCIPLaneCapacity";
+export * from "./useCCIPSupportedLanes";
 export * from "./useLiveBlockNumber";
 export * from "./useCalcData";
 export * from "./useZchfWalletBalance";
