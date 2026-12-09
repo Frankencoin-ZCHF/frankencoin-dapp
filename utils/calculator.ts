@@ -1,5 +1,5 @@
 /**
- * "What if" calculator maths, shared by /start and the Savings/Invest pre-connect cards.
+ * "What if" calculator maths, shared by /overview and the Savings/Invest pre-connect cards.
  * Mirrors src/utils/calcStats.ts + Calculator.astro on frankencoin.com so both show the same numbers.
  *
  * All values are in ZCHF (= CHF). Fiat conversion happens only when displaying.

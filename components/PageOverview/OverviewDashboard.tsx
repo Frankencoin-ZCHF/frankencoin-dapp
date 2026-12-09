@@ -11,7 +11,7 @@ import { RootState } from "../../redux/redux.store";
 import { formatCurrency, normalizeAddress } from "@utils";
 import { track, useBackingHistory, useCalcData, useFCSStats, useSavingsAccounts, useZchfWalletBalance } from "@hooks";
 import AppTitle from "@components/AppTitle";
-import { CHART_BLUE, CHART_GREEN, CollateralBars, Legend, TimeChart, YearBars, shortAmount as short } from "./StartChart";
+import { CHART_BLUE, CHART_GREEN, CollateralBars, Legend, TimeChart, YearBars, shortAmount as short } from "./OverviewChart";
 
 const num = (wei: bigint) => Number(formatUnits(wei, 18));
 const amount = (wei: bigint, digits = 2) => formatCurrency(formatUnits(wei, 18), digits, digits) ?? "0";
@@ -29,8 +29,8 @@ interface PositionProps {
 	label: string;
 	value: string;
 	unit: string;
-	/** the product's one headline figure, e.g. the savings rate */
-	badge: string | null;
+	/** the product's one headline figure, e.g. the savings rate. null while loading, omitted for no badge */
+	badge?: string | null;
 	detail: ReactNode;
 	/** a figure about this wallet, shown highlighted */
 	own?: ReactNode;
@@ -43,9 +43,11 @@ function Position({ label, value, unit, badge, detail, own, children }: Position
 		<AppCard className="p-5 md:p-6 flex flex-col gap-5">
 			<div className="flex items-center justify-between gap-3">
 				<span className="text-xs tracking-wider font-bold text-text-secondary">{label.toUpperCase()}</span>
-				<span className="rounded-full bg-card-content-primary px-2.5 py-1 text-xs font-semibold text-text-active whitespace-nowrap">
-					{badge ?? "…"}
-				</span>
+				{badge !== undefined && (
+					<span className="rounded-full bg-card-content-primary px-2.5 py-1 text-xs font-semibold text-text-active whitespace-nowrap">
+						{badge ?? "…"}
+					</span>
+				)}
 			</div>
 			<div>
 				<div className="flex items-baseline gap-2 flex-wrap">
@@ -125,7 +127,7 @@ function Panel({ label, value, caption, legend, aside, stats, note, children }: 
  * that leads further, then one chart per product showing how the protocol itself is doing. Every figure is
  * read from the chain or the Frankencoin API; one that cannot be loaded shows "…" instead of an estimate.
  */
-export default function StartDashboard() {
+export default function OverviewDashboard() {
 	const { address, isConnected } = useConnection();
 	const account = address ?? zeroAddress;
 	const dash = isConnected ? undefined : "—";
@@ -141,6 +143,7 @@ export default function StartDashboard() {
 	const fpsInfo = useSelector((state: RootState) => state.ecosystem.fpsInfo);
 	const { data: calc } = useCalcData();
 	const roeAll = calc?.current.roeAll ?? null;
+	const roe12m = calc?.current.roe12m ?? null;
 	const fcsPrice = fpsInfo?.token?.price || calc?.current.fpsPrice || 0;
 
 	// ZCHF in the wallet, all chains
@@ -198,6 +201,8 @@ export default function StartDashboard() {
 	const priceHistory = (calc?.fps ?? []).map(([t, v]) => [t * 1000, v] as [number, number]);
 	const roeYears = calc?.roeYears ?? [];
 	const [fcsView, setFcsView] = useState<"price" | "roe">("price");
+	// what the wallet's idle ZCHF would earn in a year if it were saved, null when there is none
+	const missedYearly = zchf.total > 0n && saveRate ? num(zchf.total) * saveRate : null;
 	const backingRatio = lastBacking ? lastBacking.collateral / lastBacking.supply : null;
 	const collateralMap = useSelector((state: RootState) => state.ecosystem.collateralStats?.map ?? {});
 	const collaterals = Object.values(collateralMap)
@@ -213,13 +218,9 @@ export default function StartDashboard() {
 					label="You hold"
 					value={dash ?? amount(zchf.total)}
 					unit="ZCHF"
-					badge={backingRatio === null ? null : `${pct(backingRatio, 0)} collateralized`}
+					badge={missedYearly === null ? undefined : `Missing out on ${formatCurrency(missedYearly, 2, 2)} ZCHF a year`}
 					detail={isConnected ? "in your wallet, on all chains" : "Connect your wallet to see your balance"}
-					own={
-						zchf.total > 0n && saveRate
-							? `+${whole(num(zchf.total) * saveRate)} ZCHF a year if you save it at today's ${pct(saveRate)}`
-							: undefined
-					}
+					own={missedYearly === null ? undefined : `Save it at today's ${pct(saveRate)} instead`}
 				>
 					<BuyZchf variant="inline" title={zchf.total > 0n ? "Buy more:" : "Buy ZCHF:"} source="overview" />
 				</Position>
@@ -272,7 +273,7 @@ export default function StartDashboard() {
 					label="Your FCS"
 					value={dash ?? amount(fcs.fcsBalance)}
 					unit="FCS"
-					badge={roeAll === null ? null : `${pct(roeAll, 1)} return on equity a year`}
+					badge={roe12m === null ? null : `${pct(roe12m, 1)} return on equity, last 12 months`}
 					detail={
 						!isConnected
 							? "Frankencoin Shares, the protocol's equity"

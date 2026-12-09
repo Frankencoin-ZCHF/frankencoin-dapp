@@ -2,12 +2,12 @@ import Head from "next/head";
 import { useConnection } from "wagmi";
 import { useAppKit } from "@reown/appkit/react";
 import AppTitle from "@components/AppTitle";
-import StartDashboard from "@components/PageStart/StartDashboard";
+import OverviewDashboard from "@components/PageOverview/OverviewDashboard";
 import { track } from "../hooks/useAnalytics";
 import Link from "next/link";
 
 /**
- * /start — the overview: the user's own numbers (ZCHF, savings, borrowing, FCS) next to how the product
+ * /overview — the overview: the user's own numbers (ZCHF, savings, borrowing, FCS) next to how the product
  * performs, each with the action that leads further. The route keeps its name so existing links and the
  * redirect from "/" keep working.
  */
@@ -40,7 +40,7 @@ export default function StartPage() {
 				</div>
 			</AppTitle>
 
-			<StartDashboard />
+			<OverviewDashboard />
 
 			<div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
 				{[
