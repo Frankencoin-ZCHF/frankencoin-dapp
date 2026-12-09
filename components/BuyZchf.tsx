@@ -72,10 +72,12 @@ interface Props {
 	// where the offer is shown, used for analytics only
 	source: string;
 	className?: string;
+	// "inline" only: pin the links to the bottom of the card behind a divider, like a footer
+	footer?: boolean;
 }
 
 /** The ways to get ZCHF from outside the app. One list, shown on Start, Earn and Invest. */
-export default function BuyZchf({ variant = "buttons", title, text, source, className }: Props) {
+export default function BuyZchf({ variant = "buttons", title, text, source, className, footer }: Props) {
 	const onClick = (key: string) => track(`buy_zchf_${key}`, { source });
 
 	if (variant == "cards") {
@@ -107,7 +109,11 @@ export default function BuyZchf({ variant = "buttons", title, text, source, clas
 
 	if (variant == "inline") {
 		return (
-			<div className={`flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm ${className ?? ""}`}>
+			<div
+				className={`flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm ${
+					footer ? "mt-auto pt-4 border-t border-card-input-border justify-center" : ""
+				} ${className ?? ""}`}
+			>
 				<span className="text-text-secondary">{title ?? "Buy ZCHF:"}</span>
 				{BUY_ZCHF_OPTIONS.map((o) => (
 					<a

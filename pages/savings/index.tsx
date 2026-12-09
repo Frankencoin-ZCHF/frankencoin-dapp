@@ -44,6 +44,8 @@ export default function SavingsPage() {
 
 	const queryChain: string = String(router.query.chain).toLowerCase();
 	const [targetChainName, setTargetChainName] = useState("");
+	// the amount in the deposit input, shown as projected earnings while no wallet is connected
+	const [previewAmount, setPreviewAmount] = useState(0n);
 
 	const totalBalance = useSelector((state: RootState) => state.savings.savingsInfo.totalBalance);
 	const savingsAddress = normalizeAddress(ADDRESS[mainnet.id].savingsReferral);
@@ -120,7 +122,7 @@ export default function SavingsPage() {
 
 			<section className="grid grid-cols-1 md:grid-cols-2 gap-4 mx-auto">
 				{account == zeroAddress ? (
-					<SavingsPreconnectCard rate={saveRate} />
+					<SavingsPreconnectCard rate={saveRate} amount={previewAmount} />
 				) : (
 					<SavingsOverviewCard
 						account={account}
@@ -140,6 +142,7 @@ export default function SavingsPage() {
 					isLoading={isLoading}
 					onChangeChain={onChangeChain}
 					onSuccess={onSuccess}
+					onAmountChange={setPreviewAmount}
 				/>
 			</section>
 

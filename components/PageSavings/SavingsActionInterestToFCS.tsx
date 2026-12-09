@@ -17,6 +17,7 @@ interface Props {
 	saved: bigint;
 	interest: bigint;
 	disabled?: boolean;
+	/** called only when the interest has been invested; use onBusy(false) to refresh after any outcome */
 	onSuccess?: () => void;
 	/** called with true when the conversion starts and false when it has ended, either way */
 	onBusy?: (busy: boolean) => void;
@@ -97,9 +98,13 @@ export default function SavingsActionInterestToFCS({ savingsModule, saved, inter
 		if (!address) return;
 
 		let withdrawn = 0n;
+		let done = false;
 		onBusy?.(true);
 		try {
-			if (await investBatched(address)) return;
+			if (await investBatched(address)) {
+				done = true;
+				return;
+			}
 
 			// 1. pay the interest out to the wallet
 			setStep("Withdrawing interest...");
@@ -183,6 +188,7 @@ export default function SavingsActionInterestToFCS({ savingsModule, saved, inter
 			});
 
 			track("interest_to_fcs", { amount: formatUnits(withdrawn, 18) });
+			done = true;
 		} catch (error) {
 			toast.error(renderErrorTxToast(error));
 			if (withdrawn > 0n) {
@@ -195,7 +201,7 @@ export default function SavingsActionInterestToFCS({ savingsModule, saved, inter
 		} finally {
 			setStep("");
 			onBusy?.(false);
-			onSuccess?.();
+			if (done) onSuccess?.();
 		}
 	};
 

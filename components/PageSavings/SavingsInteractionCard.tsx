@@ -22,6 +22,7 @@ const TAB_WITHDRAW = "Withdraw";
 const OFFER_TITLE = "Put your interest into Frankencoin Shares";
 const POPUP_CLOSED_KEY = "savings_fcs_popup_closed";
 const POPUP_MIN_INTEREST = 10n ** 18n; // 1 ZCHF
+const PREVIEW_AMOUNT = 5000n * 10n ** 18n; // pre-filled while no wallet is connected, to show what it would earn
 
 interface Props {
 	savings: SavingsChainAccount;
@@ -30,9 +31,19 @@ interface Props {
 	isLoading: boolean;
 	onChangeChain: (chainName: string) => void;
 	onSuccess: () => void;
+	/** the amount in the input changed, e.g. to show projected earnings next to the card */
+	onAmountChange?: (amount: bigint) => void;
 }
 
-export default function SavingsInteractionCard({ savings, hasAccount, readOnly, isLoading, onChangeChain, onSuccess }: Props) {
+export default function SavingsInteractionCard({
+	savings,
+	hasAccount,
+	readOnly,
+	isLoading,
+	onChangeChain,
+	onSuccess,
+	onAmountChange,
+}: Props) {
 	const router = useRouter();
 	const { chain, module, walletBalance, saved, netInterest, withdrawable, ratePPM } = savings;
 
@@ -61,6 +72,7 @@ export default function SavingsInteractionCard({ savings, hasAccount, readOnly, 
 	// The same offer as a popup: once per browser session, and only when the interest is worth a transaction.
 	const [popupClosed, setPopupClosed] = useState(true);
 	const [popupBusy, setPopupBusy] = useState(false);
+	const [inlineBusy, setInlineBusy] = useState(false);
 	useEffect(() => {
 		try {
 			setPopupClosed(sessionStorage.getItem(POPUP_CLOSED_KEY) == "1");
@@ -94,9 +106,14 @@ export default function SavingsInteractionCard({ savings, hasAccount, readOnly, 
 	}, [queryReferrer, queryReferralFeePPM]);
 
 	useEffect(() => {
-		setAmount(0n);
+		setAmount(!hasAccount && tab == TAB_DEPOSIT ? PREVIEW_AMOUNT : 0n);
 		setMax(false);
-	}, [tab, chain.id]);
+	}, [tab, chain.id, hasAccount]);
+
+	useEffect(() => {
+		onAmountChange?.(isWithdraw ? 0n : amount);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [amount, isWithdraw]);
 
 	// keep "max" in sync with the growing interest, the transaction itself uses adjust(0) anyway
 	useEffect(() => {
@@ -138,7 +155,7 @@ export default function SavingsInteractionCard({ savings, hasAccount, readOnly, 
 			<TabInput tabs={[TAB_DEPOSIT, TAB_WITHDRAW]} tab={tab} setTab={setTab} />
 
 			<TokenInputChain
-				label={isWithdraw ? "You withdraw" : "You deposit"}
+				label={isWithdraw ? "You withdraw" : hasAccount ? "You deposit" : "If you deposit"}
 				chain={chain.name}
 				symbol="ZCHF"
 				tokenLogo="ZCHF"
@@ -213,18 +230,22 @@ export default function SavingsInteractionCard({ savings, hasAccount, readOnly, 
 				) : null}
 			</div>
 
-			{offerFcs ? (
+			{offerFcs || inlineBusy ? (
 				<div className="flex flex-col gap-3 rounded-xl bg-card-content-primary p-4">
 					<div>
 						<div className="font-bold text-text-primary">{OFFER_TITLE}</div>
-						<div className="text-sm text-text-secondary">{offerText}</div>
+						{offerFcs ? <div className="text-sm text-text-secondary">{offerText}</div> : null}
 					</div>
+					{/* stays mounted while the flow runs: the first step pays the interest out, so the offer itself disappears */}
 					<SavingsActionInterestToFCS
 						savingsModule={module}
 						saved={saved}
 						interest={netInterest}
 						disabled={isLoading}
-						onSuccess={onActionSuccess}
+						onBusy={(busy) => {
+							setInlineBusy(busy);
+							if (!busy) onSuccess();
+						}}
 					/>
 				</div>
 			) : null}
@@ -236,11 +257,11 @@ export default function SavingsInteractionCard({ savings, hasAccount, readOnly, 
 					saved={saved}
 					interest={netInterest}
 					disabled={isLoading}
-					onBusy={setPopupBusy}
-					onSuccess={() => {
-						closePopup();
-						onActionSuccess();
+					onBusy={(busy) => {
+						setPopupBusy(busy);
+						if (!busy) onSuccess(); // refresh after any outcome, the first step may have paid the interest out
 					}}
+					onSuccess={closePopup}
 				/>
 				<button
 					type="button"

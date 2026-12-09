@@ -1,46 +1,30 @@
-import { useState } from "react";
-import { useAppKit } from "@reown/appkit/react";
+import { formatUnits } from "viem";
 import AppCard from "@components/AppCard";
 import BuyZchf from "@components/BuyZchf";
 import { formatCurrency } from "@utils";
-import { track } from "../../hooks/useAnalytics";
 
 interface Props {
 	/** yearly rate in percent, e.g. 3.5 */
 	rate: number;
+	/** the amount typed into the deposit input next to this card, 18 decimals */
+	amount: bigint;
 }
 
 /**
  * Shown on /savings before a wallet is connected. Instead of an empty "connect to adjust" box it answers
- * the question people actually have: what does X ZCHF earn here? Connect is the action, not the precondition.
+ * the question people actually have: what does X ZCHF earn here? The amount comes from the deposit input of the
+ * interaction card, so there is only one input. The connect button is the one on the interaction card.
  */
-export default function SavingsPreconnectCard({ rate }: Props) {
-	const AppKit = useAppKit();
-	const [amount, setAmount] = useState(5000);
-	const yearly = (amount * rate) / 100;
+export default function SavingsPreconnectCard({ rate, amount }: Props) {
+	const yearly = (Number(formatUnits(amount, 18)) * rate) / 100;
 
 	return (
 		<AppCard>
 			<div className="text-lg font-bold text-center">Start saving</div>
-			<label className="flex flex-col gap-1">
-				<span className="text-xs tracking-wider font-bold text-card-input-label">IF YOU DEPOSIT</span>
-				<span className="flex rounded-xl border border-card-input-border overflow-hidden focus-within:border-card-input-focus">
-					<input
-						type="text"
-						inputMode="decimal"
-						size={6}
-						className="w-full min-w-0 flex-1 px-4 py-3 text-2xl font-bold text-text-primary outline-none bg-transparent"
-						value={formatCurrency(amount, 0, 0) ?? ""}
-						onChange={(e) => {
-							const n = Number(e.target.value.replace(/[^\d.]/g, ""));
-							setAmount(Number.isFinite(n) && n > 0 ? Math.min(n, 1e9) : 0);
-						}}
-					/>
-					<span className="px-4 flex items-center font-bold bg-card-content-primary text-text-primary border-l border-card-input-border">
-						ZCHF
-					</span>
-				</span>
-			</label>
+			<div className="text-center text-text-secondary">
+				If you deposit{" "}
+				<span className="font-bold text-text-primary">{formatCurrency(formatUnits(amount, 18), 0, 2) ?? "0"} ZCHF</span>, you earn
+			</div>
 			<div className="grid grid-cols-3 gap-2 text-center">
 				{[
 					{ label: "per year", v: yearly },
@@ -54,20 +38,10 @@ export default function SavingsPreconnectCard({ rate }: Props) {
 				))}
 			</div>
 			<div className="text-xs text-text-secondary text-center">
-				At the current rate of {rate.toFixed(2).replace(/\.?0+$/, "")}% a year, set by governance. Interest accrues every block;
-				withdraw any time.
+				At the current rate of {rate.toFixed(2).replace(/\.?0+$/, "")}% a year, set by governance. A new deposit starts earning
+				after a 3-day delay, then interest accrues every block. Withdraw any time.
 			</div>
-			<button
-				type="button"
-				onClick={() => {
-					track("savings_preconnect_connect");
-					AppKit.open();
-				}}
-				className="btn bg-button-default text-white hover:bg-button-hover py-2"
-			>
-				Connect wallet to deposit
-			</button>
-			<BuyZchf variant="inline" source="savings_preconnect" className="justify-center" />
+			<BuyZchf variant="inline" source="savings_preconnect" footer />
 		</AppCard>
 	);
 }

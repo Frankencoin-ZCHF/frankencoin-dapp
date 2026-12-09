@@ -52,10 +52,7 @@ export default function SavingsOverviewCard({
 						<LoadingSpin />
 					</div>
 				) : active.length == 0 ? (
-					<>
-						<div className="text-text-secondary text-center">No savings on any chain yet.</div>
-						{offerBuy ? <BuyZchf variant="inline" source="savings_zero_balance" className="justify-center mt-1" /> : null}
-					</>
+					<div className="text-text-secondary text-center">No savings on any chain yet.</div>
 				) : (
 					active.map((a) => (
 						<SavingsChainRow
@@ -73,6 +70,7 @@ export default function SavingsOverviewCard({
 					</div>
 				) : null}
 			</div>
+			{offerBuy ? <BuyZchf variant="inline" source="savings_zero_balance" footer /> : null}
 		</AppCard>
 	);
 }
