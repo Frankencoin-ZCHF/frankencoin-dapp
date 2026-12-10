@@ -250,3 +250,91 @@ export const useAmplifiedPositionFees = (
 		fees1: getPendingFees(currentTick, position.tickLow, position.tickHigh, liquidity, global1, lowerTick[3], upperTick[3], inside1Last, owed1),
 	};
 };
+
+export type OwnedAmplifiedPosition = {
+	address: Address;
+	amplifierIndex: number; // index into the list of amplifiers passed to the hook
+	borrowed: bigint;
+	liquidity: bigint;
+	tickLow: number;
+	tickHigh: number;
+};
+
+export type OwnedAmplifiedPositionsResult = {
+	positions: OwnedAmplifiedPosition[];
+	isLoading: boolean;
+	error: string;
+};
+
+/**
+ * Loads the AmplifiedPositions the account currently owns across the given amplifiers, without
+ * per-block refreshing. Ownership is read from each position, as it can be transferred. If an
+ * amplifier cannot be loaded, the others are still returned along with an error.
+ * The list of amplifiers must be referentially stable.
+ */
+export const useOwnedAmplifiedPositions = (
+	amplifiers: { address: Address; chainId: number }[],
+	account: Address | undefined
+): OwnedAmplifiedPositionsResult => {
+	const [created, setCreated] = useState<{ address: Address; amplifierIndex: number }[]>();
+	const [logError, setLogError] = useState(false);
+
+	useEffect(() => {
+		let cancelled = false;
+		Promise.allSettled(
+			amplifiers.map(async ({ address, chainId }, amplifierIndex) => {
+				const client = getPublicClient(WAGMI_CONFIG, { chainId });
+				if (!client) throw new Error(`No client for chain ${chainId}`);
+				const logs = await client.getLogs({ address, event: POSITION_CREATED_EVENT, fromBlock: 0n, toBlock: "latest" });
+				return logs.map((log) => ({ address: log.args.position as Address, amplifierIndex }));
+			})
+		).then((results) => {
+			if (cancelled) return;
+			setCreated(results.flatMap((result) => (result.status === "fulfilled" ? result.value : [])));
+			setLogError(results.some((result) => result.status === "rejected"));
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [amplifiers]);
+
+	const {
+		data,
+		isLoading: stateLoading,
+		isError,
+	} = useReadContracts({
+		contracts: (created ?? []).flatMap(({ address, amplifierIndex }) => {
+			const chainId = amplifiers[amplifierIndex].chainId;
+			return [
+				{ chainId, address, abi: AmplifiedPositionABI, functionName: "owner" } as const,
+				{ chainId, address, abi: AmplifiedPositionABI, functionName: "borrowed" } as const,
+				{ chainId, address, abi: AmplifiedPositionABI, functionName: "totalLiquidity" } as const,
+				{ chainId, address, abi: AmplifiedPositionABI, functionName: "tickLow" } as const,
+				{ chainId, address, abi: AmplifiedPositionABI, functionName: "tickHigh" } as const,
+			];
+		}),
+		query: { enabled: !!created && created.length > 0 },
+	});
+
+	const positions = (created ?? []).flatMap((position, i) => {
+		const owner = data?.[i * 5]?.result as Address | undefined;
+		if (!data || !account || owner?.toLowerCase() !== account.toLowerCase()) return [];
+		return [
+			{
+				...position,
+				borrowed: decodeBigIntCall(data[i * 5 + 1]),
+				liquidity: decodeBigIntCall(data[i * 5 + 2]),
+				tickLow: Number(data[i * 5 + 3]?.result ?? 0),
+				tickHigh: Number(data[i * 5 + 4]?.result ?? 0),
+			},
+		];
+	});
+
+	const readFailed = isError || !!data?.some((d) => d.status === "failure");
+
+	return {
+		positions,
+		isLoading: !created || stateLoading,
+		error: logError || readFailed ? "Could not load all amplified positions from the blockchain." : "",
+	};
+};

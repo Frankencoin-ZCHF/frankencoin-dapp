@@ -3,7 +3,7 @@ import { RootState } from "../../redux/redux.store";
 import AppCard from "../AppCard";
 import { formatUnits, parseEther, parseUnits } from "viem";
 import dynamic from "next/dynamic";
-import { formatCurrency } from "../../utils/format";
+import { formatCurrency, sanitizeChartLabel } from "../../utils/format";
 import { colors } from "../../utils/constant";
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
@@ -71,7 +71,7 @@ export default function ReserveCosts() {
 							chart: { type: "bar", background: "0" },
 							colors,
 							theme: { palette: "palette2" },
-							labels,
+							labels: labels.map(sanitizeChartLabel),
 							dataLabels: {
 								enabled: true,
 								formatter: (val: number) => `${Math.round(Number(val))}%`,

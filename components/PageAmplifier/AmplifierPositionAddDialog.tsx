@@ -89,12 +89,6 @@ export default function AmplifierPositionAddDialog({ stats, priceView, position,
 			amountError = "Adding this liquidity would exceed the amplifier's borrowing limit.";
 		} else if (usdNeeded > stats.usdUserBalance) {
 			amountError = `Not enough ${usdSymbol} in your wallet.`;
-		} else if (stats.minterDeposit !== undefined && zchfBorrowed > stats.minterDeposit) {
-			amountError = `The test minter can only hand out ${
-				stats.zchfSymbol
-			} you have deposited to it, and your deposit of ${formatBigInt(stats.minterDeposit)} ${
-				stats.zchfSymbol
-			} does not cover the ${formatBigInt(zchfBorrowed)} ${stats.zchfSymbol} to be borrowed. See the note at the top of the page.`;
 		}
 	}
 	const error = rangeError || amountError;

@@ -27,14 +27,14 @@ type Block = {
 	low: number; // price range in the displayed orientation
 	high: number;
 	value: number; // total capital at the current price, in the displayed denomination
-	density: number; // value per unit of price, i.e. the block's height
+	density: number; // value per unit of price, which the chart scales to the block's height
 };
 
 /**
  * Visualizes how the pool's amplified liquidity is distributed over the price range.
  * Each position is a block: its width is the position's price range and its height the
- * capital per unit of price, so the block's area equals the position's total value in
- * ZCHF. Blocks are stacked with the largest positions at the bottom.
+ * capital per 1% change of the current price, so the block's area equals the position's
+ * total value in ZCHF. Blocks are stacked with the largest positions at the bottom.
  */
 export default function AmplifierPoolChart({ stats, priceView, positions, overwrite }: Props) {
 	const { address: connected } = useConnection();
@@ -166,6 +166,7 @@ export default function AmplifierPoolChart({ stats, priceView, positions, overwr
 				xMin={xMin}
 				xMax={xMax}
 				markers={markers}
+				referencePrice={priceView.current}
 				priceUnit={priceUnit}
 				valueUnit={valueUnit}
 				tooltipRows={(price) =>
