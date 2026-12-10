@@ -12,6 +12,9 @@ import { track } from "@hooks";
 import { ADDRESS, FCSABI, SavingsABI } from "@frankencoin/zchf";
 import GuardSupportedChain from "@components/Guards/GuardSupportedChain";
 
+/** where the flow is, reported through onStep: "batch" is all three at once, the others one transaction each */
+export type InterestFlowStep = "batch" | "withdraw" | "approve" | "buy" | "done" | "failed";
+
 interface Props {
 	savingsModule: Address;
 	saved: bigint;
@@ -21,6 +24,8 @@ interface Props {
 	onSuccess?: () => void;
 	/** called with true when the conversion starts and false when it has ended, either way */
 	onBusy?: (busy: boolean) => void;
+	/** progress of the flow, for showing steps */
+	onStep?: (step: InterestFlowStep) => void;
 }
 
 // accept up to 0.5% fewer shares than quoted, the FCS price moves with every deposit
@@ -32,7 +37,7 @@ const MIN_SHARES_PPM = 995_000n;
  * Any other wallet gets them one after the other: adjust(saved) pays the interest out to the wallet, then
  * (after an approval, if the allowance is too low) exactly that payout is deposited into FCS.
  */
-export default function SavingsActionInterestToFCS({ savingsModule, saved, interest, disabled, onSuccess, onBusy }: Props) {
+export default function SavingsActionInterestToFCS({ savingsModule, saved, interest, disabled, onSuccess, onBusy, onStep }: Props) {
 	const [step, setStep] = useState<string>("");
 	const { address } = useConnection();
 	const chainId = mainnet.id;
@@ -55,6 +60,7 @@ export default function SavingsActionInterestToFCS({ savingsModule, saved, inter
 		}
 
 		setStep("Confirm in your wallet...");
+		onStep?.("batch");
 		const shares = await readContract(WAGMI_CONFIG, {
 			address: fcs,
 			chainId,
@@ -90,6 +96,7 @@ export default function SavingsActionInterestToFCS({ savingsModule, saved, inter
 		const hash = result.receipts?.[0]?.transactionHash;
 		toast.success(<TxToast title="Interest invested in FCS" rows={hash ? [...rows, { title: "Transaction: ", hash }] : rows} />);
 		track("interest_to_fcs", { amount: formatUnits(interest, 18), batched: true });
+		onStep?.("done");
 		return true;
 	};
 
@@ -108,6 +115,7 @@ export default function SavingsActionInterestToFCS({ savingsModule, saved, inter
 
 			// 1. pay the interest out to the wallet
 			setStep("Withdrawing interest...");
+			onStep?.("withdraw");
 			const before = await balanceOf(address);
 			const withdrawHash = await writeContract(WAGMI_CONFIG, {
 				account: address,
@@ -146,6 +154,7 @@ export default function SavingsActionInterestToFCS({ savingsModule, saved, inter
 			});
 			if (allowance < withdrawn) {
 				setStep("Approving ZCHF...");
+				onStep?.("approve");
 				const approveHash = await writeContract(WAGMI_CONFIG, {
 					account: address,
 					address: zchf,
@@ -162,6 +171,7 @@ export default function SavingsActionInterestToFCS({ savingsModule, saved, inter
 
 			// 3. buy FCS with exactly what was paid out
 			setStep("Buying FCS...");
+			onStep?.("buy");
 			const shares = await readContract(WAGMI_CONFIG, {
 				address: fcs,
 				chainId,
@@ -189,7 +199,9 @@ export default function SavingsActionInterestToFCS({ savingsModule, saved, inter
 
 			track("interest_to_fcs", { amount: formatUnits(withdrawn, 18) });
 			done = true;
+			onStep?.("done");
 		} catch (error) {
+			onStep?.("failed");
 			toast.error(renderErrorTxToast(error));
 			if (withdrawn > 0n) {
 				toast.info(

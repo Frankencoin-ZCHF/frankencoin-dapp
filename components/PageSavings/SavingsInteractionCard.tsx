@@ -15,6 +15,7 @@ import SavingsActionWithdraw from "./SavingsActionWithdraw";
 import SavingsActionInterest from "./SavingsActionInterest";
 import SavingsActionSaveOnBehalf from "./SavingsActionSaveOnBehalf";
 import SavingsActionInterestToFCS from "./SavingsActionInterestToFCS";
+import SavingsInterestToFCSOffer from "./SavingsInterestToFCSOffer";
 import { mainnet } from "viem/chains";
 
 const TAB_DEPOSIT = "Deposit";
@@ -72,7 +73,6 @@ export default function SavingsInteractionCard({
 	// The same offer as a popup: once per browser session, and only when the interest is worth a transaction.
 	const [popupClosed, setPopupClosed] = useState(true);
 	const [popupBusy, setPopupBusy] = useState(false);
-	const [inlineBusy, setInlineBusy] = useState(false);
 	useEffect(() => {
 		try {
 			setPopupClosed(sessionStorage.getItem(POPUP_CLOSED_KEY) == "1");
@@ -230,25 +230,14 @@ export default function SavingsInteractionCard({
 				) : null}
 			</div>
 
-			{offerFcs || inlineBusy ? (
-				<div className="flex flex-col gap-3 rounded-xl bg-card-content-primary p-4">
-					<div>
-						<div className="font-bold text-text-primary">{OFFER_TITLE}</div>
-						{offerFcs ? <div className="text-sm text-text-secondary">{offerText}</div> : null}
-					</div>
-					{/* stays mounted while the flow runs: the first step pays the interest out, so the offer itself disappears */}
-					<SavingsActionInterestToFCS
-						savingsModule={module}
-						saved={saved}
-						interest={netInterest}
-						disabled={isLoading}
-						onBusy={(busy) => {
-							setInlineBusy(busy);
-							if (!busy) onSuccess();
-						}}
-					/>
-				</div>
-			) : null}
+			<SavingsInterestToFCSOffer
+				savings={savings}
+				enabled={hasAccount && !readOnly && isMainnet}
+				title={OFFER_TITLE}
+				intro={offerText}
+				isLoading={isLoading}
+				onRefresh={onSuccess}
+			/>
 
 			<AppDialog title={OFFER_TITLE} isOpen={popupOpen} onClose={closePopup} preventClose={popupBusy}>
 				<div className="text-text-secondary">{offerText}</div>
