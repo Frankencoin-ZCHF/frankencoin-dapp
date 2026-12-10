@@ -23,6 +23,7 @@ export * from "./useVotesSynced";
 export * from "./useBorrowPositions";
 export * from "./useAnalytics";
 export * from "./useAmplifier";
+export * from "./useAmplifierApproval";
 export * from "./useAmplifiedPositions";
 export * from "./useAmplifierOverviewStats";
 export * from "./useDexLiquidity";

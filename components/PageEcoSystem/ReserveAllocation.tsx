@@ -3,7 +3,7 @@ import { RootState } from "../../redux/redux.store";
 import AppCard from "../AppCard";
 import { formatUnits, parseEther } from "viem";
 import dynamic from "next/dynamic";
-import { formatCurrency, FormatType } from "../../utils/format";
+import { formatCurrency, FormatType, sanitizeChartLabel } from "../../utils/format";
 import { colors } from "../../utils/constant";
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
@@ -63,7 +63,7 @@ export default function ReserveAllocation() {
 							chart: { type: "donut", background: "0" },
 							colors,
 							theme: { palette: "palette2" },
-							labels,
+							labels: labels.map(sanitizeChartLabel),
 							dataLabels: {
 								enabled: true,
 								formatter: (val: number) => `${Math.round(Number(val))}%`,

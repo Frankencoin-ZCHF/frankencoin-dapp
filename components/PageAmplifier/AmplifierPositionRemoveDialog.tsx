@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { erc20Abi, maxUint256 } from "viem";
 import { waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { toast } from "react-toastify";
 import AppDialog from "@components/AppDialog";
-import AppApproveAction from "@components/AppApproveAction";
+import AppButton from "@components/AppButton";
 import NormalInput from "@components/Input/NormalInput";
 import GuardSupportedChain from "@components/Guards/GuardSupportedChain";
 import { TxToast, renderErrorTxToast } from "@components/TxToast";
@@ -27,7 +26,6 @@ interface Props {
  */
 export default function AmplifierPositionRemoveDialog({ stats, position, onClose }: Props) {
 	const [percent, setPercent] = useState("");
-	const [isApproving, setApproving] = useState(false);
 	const [isBurning, setBurning] = useState(false);
 
 	const usdSymbol = stats.usdSymbol || "USD";
@@ -45,10 +43,6 @@ export default function AmplifierPositionRemoveDialog({ stats, position, onClose
 	const returnedZchf = usdIsToken0 ? returned.amount1 : returned.amount0;
 	const repaidZchf = position.liquidity > 0n ? (position.borrowed * burnedLiquidity) / position.liquidity : 0n;
 	const shortfall = repaidZchf > returnedZchf ? repaidZchf - returnedZchf : 0n;
-
-	// registered Frankencoin minters can burnFrom without an allowance; unregistered ones
-	// (like the FrankencoinTestMinter) repay via transferFrom and need one
-	const needsMinterApproval = !stats.minterIsRegistered && repaidZchf > stats.zchfMinterAllowance;
 
 	// what ends up in the user's wallet, skipping zero amounts
 	const netZchf = returnedZchf > repaidZchf ? returnedZchf - repaidZchf : 0n;
@@ -73,34 +67,6 @@ export default function AmplifierPositionRemoveDialog({ stats, position, onClose
 		const shortfallText = `About ${formatBigInt(shortfall)} ${stats.zchfSymbol} will be taken from your wallet to repay the debt.`;
 		warning = returnsText ? `${returnsText} ${shortfallText}` : shortfallText;
 	}
-
-	const handleApproveMinter = async () => {
-		try {
-			setApproving(true);
-			const approveWriteHash = await writeContract(WAGMI_CONFIG, {
-				address: stats.zchf,
-				chainId: stats.chainId,
-				abi: erc20Abi,
-				functionName: "approve",
-				args: [stats.minter, maxUint256],
-			});
-
-			const toastContent = [
-				{ title: "Amount:", value: "infinite" },
-				{ title: "Spender: ", value: shortenAddress(stats.minter) },
-				{ title: "Transaction:", hash: approveWriteHash },
-			];
-
-			await toast.promise(waitForTransactionReceipt(WAGMI_CONFIG, { hash: approveWriteHash, confirmations: 1 }), {
-				pending: { render: <TxToast title={`Approving ${stats.zchfSymbol}`} rows={toastContent} /> },
-				success: { render: <TxToast title={`Successfully Approved ${stats.zchfSymbol}`} rows={toastContent} /> },
-			});
-		} catch (error) {
-			toast.error(renderErrorTxToast(error));
-		} finally {
-			setApproving(false);
-		}
-	};
 
 	const handleBurn = async () => {
 		try {
@@ -132,7 +98,7 @@ export default function AmplifierPositionRemoveDialog({ stats, position, onClose
 	};
 
 	return (
-		<AppDialog title="Remove Liquidity" isOpen={true} onClose={onClose} preventClose={isApproving || isBurning}>
+		<AppDialog title="Remove Liquidity" isOpen={true} onClose={onClose} preventClose={isBurning}>
 			<div className="text-text-secondary">
 				Withdraw a share of position {shortenAddress(position.address)}. The withdrawn {stats.zchfSymbol} repays the borrowed share,
 				the rest goes to your wallet.
@@ -158,23 +124,9 @@ export default function AmplifierPositionRemoveDialog({ stats, position, onClose
 			/>
 
 			<GuardSupportedChain chain={getAmplifierChain(stats.chainId)}>
-				<AppApproveAction
-					tokenSymbol={stats.zchfSymbol}
-					actionLabel="Remove Liquidity"
-					needsApproval={
-						needsMinterApproval || (burnedLiquidity == 0n && !stats.minterIsRegistered && stats.zchfMinterAllowance == 0n)
-					}
-					isApproving={isApproving}
-					isActing={isBurning}
-					disabled={!!error || burnedLiquidity == 0n}
-					onApprove={() => handleApproveMinter()}
-					onAction={() => handleBurn()}
-					hint={
-						needsMinterApproval && !isApproving
-							? `The minter of this amplifier repays the debt via transferFrom and therefore needs an allowance for your ${stats.zchfSymbol}.`
-							: undefined
-					}
-				/>
+				<AppButton disabled={!!error || burnedLiquidity == 0n} isLoading={isBurning} onClick={() => handleBurn()}>
+					Remove Liquidity
+				</AppButton>
 			</GuardSupportedChain>
 		</AppDialog>
 	);
