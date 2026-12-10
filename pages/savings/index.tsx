@@ -38,10 +38,6 @@ export default function SavingsPage() {
 	const { accounts, isLoading, updatedAt, refetch } = useSavingsAccounts(account);
 	const selectedSavings = accounts.find((a) => a.chain.id == chainId) ?? accounts[0];
 
-	// own account, balances loaded, and neither ZCHF in the wallet nor savings on any chain
-	const hasNoZchf =
-		canAdjust && !isLoading && updatedAt > 0 && accounts.every((a) => a.walletBalance == 0n && a.saved == 0n && a.interest == 0n);
-
 	const queryChain: string = String(router.query.chain).toLowerCase();
 	const [targetChainName, setTargetChainName] = useState("");
 	// the amount in the deposit input, shown as projected earnings while no wallet is connected
@@ -130,7 +126,6 @@ export default function SavingsPage() {
 						isLoading={isLoading}
 						updatedAt={updatedAt}
 						readOnly={isViewingOther}
-						offerBuy={hasNoZchf}
 						selectedChainId={chainId}
 						onSelectChain={(id) => onChangeChain(getChain(id).name)}
 					/>

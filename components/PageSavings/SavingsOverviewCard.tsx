@@ -17,22 +17,11 @@ interface Props {
 	isLoading: boolean;
 	updatedAt: number;
 	readOnly: boolean;
-	// the wallet holds no ZCHF either, so point to where it can be bought
-	offerBuy?: boolean;
 	selectedChainId: ChainId;
 	onSelectChain?: (chainId: ChainId) => void;
 }
 
-export default function SavingsOverviewCard({
-	account,
-	accounts,
-	isLoading,
-	updatedAt,
-	readOnly,
-	offerBuy,
-	selectedChainId,
-	onSelectChain,
-}: Props) {
+export default function SavingsOverviewCard({ account, accounts, isLoading, updatedAt, readOnly, selectedChainId, onSelectChain }: Props) {
 	const active = accounts.filter((a) => a.saved > 0n || a.interest > 0n);
 
 	return (
@@ -70,7 +59,8 @@ export default function SavingsOverviewCard({
 					</div>
 				) : null}
 			</div>
-			{offerBuy ? <BuyZchf variant="inline" source="savings_zero_balance" footer /> : null}
+			{/* a reminder of where ZCHF can be bought, for the own account only */}
+			{!readOnly ? <BuyZchf variant="inline" source="savings" footer /> : null}
 		</AppCard>
 	);
 }

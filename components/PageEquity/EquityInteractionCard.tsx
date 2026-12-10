@@ -31,14 +31,17 @@ export default function EquityInteractionCard() {
 			<div className="mt-4 text-lg font-bold text-center">
 				{involvesFcs ? "Frankencoin Shares (FCS)" : "Frankencoin Pool Shares (FPS)"}
 			</div>
-			{involvesFcs && roe !== null && (
-				<div className="flex justify-center -mt-2">
-					<span className="inline-flex items-center gap-2 rounded-full bg-card-content-primary px-3 py-1 text-xs font-semibold text-text-secondary">
-						<span className={`font-black ${roe >= 0 ? "text-text-success" : "text-text-warning"}`}>
-							{(roe * 100).toFixed(1)}%
+			{involvesFcs && (
+				// the height is reserved while the figure loads, so the form below does not jump
+				<div className="flex justify-center -mt-2 min-h-6">
+					{roe !== null && (
+						<span className="inline-flex items-center gap-2 rounded-full bg-card-content-primary px-3 py-1 text-xs font-semibold text-text-secondary">
+							<span className={`font-black ${roe >= 0 ? "text-text-success" : "text-text-warning"}`}>
+								{(roe * 100).toFixed(1)}%
+							</span>
+							return on equity, last 12 months
 						</span>
-						return on equity, last 12 months
-					</span>
+					)}
 				</div>
 			)}
 
