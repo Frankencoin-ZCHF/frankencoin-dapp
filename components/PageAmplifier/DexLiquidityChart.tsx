@@ -74,6 +74,8 @@ export default function DexLiquidityChart({ inverted, usdPerChf }: Props) {
 	}
 
 	const forex = usdPerChf > 0 ? (inverted ? usdPerChf : 1 / usdPerChf) : 0;
+	// The pools differ in their price, so the capital density refers to their average price, weighted by capital
+	const averagePrice = pools.reduce((sum, pool) => sum + pool.price * pool.value, 0) / total;
 
 	const prices = [...range, ...pools.map((pool) => pool.price), ...(forex > 0 ? [forex] : [])];
 	const pad = (Math.max(...prices) - Math.min(...prices)) * 0.05;
@@ -141,6 +143,7 @@ export default function DexLiquidityChart({ inverted, usdPerChf }: Props) {
 				xMin={xMin}
 				xMax={xMax}
 				markers={markers}
+				referencePrice={averagePrice}
 				priceUnit={priceUnit}
 				valueUnit={valueUnit}
 				resolution={200}
