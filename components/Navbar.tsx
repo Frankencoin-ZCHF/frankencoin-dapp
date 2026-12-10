@@ -1,11 +1,13 @@
 import Link from "next/link";
 import WalletConnect from "./WalletConnect";
 import NavButton from "./NavButton";
+import AppBanner from "./AppBanner";
 import { CONFIG } from "../app.config";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { useConnection } from "wagmi";
 import { track } from "../hooks/useAnalytics";
+import { useIndexerStatus } from "../hooks/useIndexerStatus";
 
 const MAIN_ITEMS = [
 	{ to: "/mint", name: "Borrow" },
@@ -85,6 +87,15 @@ export function NavItems({ items }: { items: typeof MAIN_ITEMS }) {
 export default function Navbar() {
 	const [isNavBarOpen, setIsNavBarOpen] = useState(false);
 	const { address } = useConnection();
+	const { isSyncing, isLagging } = useIndexerStatus();
+
+	const banner = (isSyncing || isLagging) && (
+		<AppBanner>
+			{isSyncing
+				? "Maintenance in progress: data is being re-indexed and may be incomplete or outdated."
+				: "The indexer is lagging behind the chain. Data may be outdated."}
+		</AppBanner>
+	);
 
 	let mainItems = MAIN_ITEMS;
 	if (!address) {
@@ -96,6 +107,7 @@ export default function Navbar() {
 	return (
 		<>
 			<div className="fixed top-0 left-0 right-0 z-10 backdrop-blur border-b-2 border-menu-separator/80 bg-menu-back/80">
+				{banner}
 				<header className="grid grid-cols-[1fr,auto,1fr] items-center md:py-4 py-3 px-4 w-full">
 					{/* Left: logo */}
 					<div className="flex items-center md:pl-4">
@@ -141,6 +153,11 @@ export default function Navbar() {
 						</button>
 					</div>
 				</header>
+			</div>
+
+			{/* in-flow copy: pushes the page down by the banner's height, also when its text wraps */}
+			<div className="invisible" aria-hidden>
+				{banner}
 			</div>
 
 			{/* Mobile sidebar */}
