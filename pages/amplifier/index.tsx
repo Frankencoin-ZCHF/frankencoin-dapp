@@ -191,6 +191,7 @@ export default function AmplifierPage() {
 					isLoading={isLoading}
 					apiError={apiError}
 					overwrite={overwrite}
+					created={createdPositions}
 					onAction={(action, position) => setDialog({ action, position })}
 				/>
 			</div>

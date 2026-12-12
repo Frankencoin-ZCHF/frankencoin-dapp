@@ -435,7 +435,7 @@ export default function CCIPRateLimitPage() {
 					window before it can be enacted.
 				</div>
 				<div className="mt-4 md:max-w-md md:ml-auto">
-					<GuardQualifiedVoter>
+					<GuardQualifiedVoter chainId={sourceChainId} label="Propose Removal">
 						<GuardSupportedChain chainId={sourceChainId}>
 							<AppButtonSecondary isLoading={isProposing} onClick={handleProposeRemove}>
 								Propose Removal
@@ -472,7 +472,7 @@ export default function CCIPRateLimitPage() {
 				</div>
 
 				<div className="mt-4 md:max-w-md md:ml-auto">
-					<GuardQualifiedVoter>
+					<GuardQualifiedVoter chainId={sourceChainId} label="Apply Rate Limits">
 						<GuardSupportedChain chainId={sourceChainId}>
 							<AppButton isLoading={isSubmitting} onClick={handleSubmit}>
 								Apply Rate Limits

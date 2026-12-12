@@ -9,7 +9,7 @@ import AppCard from "@components/AppCard";
 import BuyZchf from "@components/BuyZchf";
 import { RootState } from "../../redux/redux.store";
 import { formatCurrency, normalizeAddress } from "@utils";
-import { track, useBackingHistory, useCalcData, useFCSStats, useSavingsAccounts, useZchfWalletBalance } from "@hooks";
+import { track, useBackingHistory, useCalcData, useFCSStats, useOwnedPositions, useSavingsAccounts, useZchfWalletBalance } from "@hooks";
 import AppTitle from "@components/AppTitle";
 import { CHART_BLUE, CHART_GREEN, CollateralBars, Legend, TimeChart, YearBars, shortAmount as short } from "./OverviewChart";
 
@@ -157,6 +157,7 @@ export default function OverviewDashboard() {
 
 	// borrowing: open positions with debt, across the protocol and for this owner
 	const positions = useSelector((state: RootState) => state.positions.list.list);
+	const owned = useOwnedPositions();
 	const prices = useSelector((state: RootState) => state.prices.coingecko);
 	const weighted = (list: typeof positions) => {
 		const minted = list.reduce((s, p) => s + BigInt(p.minted), 0n);
@@ -166,7 +167,7 @@ export default function OverviewDashboard() {
 	};
 	const open = positions.filter((p) => !p.closed && !p.denied && BigInt(p.minted) > 0n);
 	const all = weighted(open);
-	const mine = isConnected ? open.filter((p) => normalizeAddress(p.owner) == normalizeAddress(account)) : [];
+	const mine = owned.filter((p) => !p.closed && !p.denied && BigInt(p.minted) > 0n);
 	const my = weighted(mine);
 	const myCollateral = mine.reduce((s, p) => {
 		const price = prices?.[normalizeAddress(p.collateral)]?.price?.chf;
@@ -252,21 +253,22 @@ export default function OverviewDashboard() {
 						my.rate !== null ? `${pct(my.rate)} a year, your average` : lowest === null ? null : `from ${pct(lowest)} a year`
 					}
 					detail={
-						!isConnected ? (
-							"Against crypto, gold or tokenized shares"
-						) : mine.length > 0 ? (
-							<>
-								<Link href="/mypositions" className="text-card-input-max hover:text-card-input-hover font-semibold">
-									{mine.length} open position{mine.length == 1 ? "" : "s"}
-								</Link>
-								{myCollateral > 0 ? `, collateral worth ${whole(myCollateral)} ZCHF` : ""}
-							</>
-						) : (
-							"No open positions"
-						)
+						!isConnected
+							? "Against crypto, gold or tokenized shares"
+							: mine.length > 0
+							? `${mine.length} open position${mine.length == 1 ? "" : "s"}` +
+							  (myCollateral > 0 ? `, collateral worth ${whole(myCollateral)} ZCHF` : "")
+							: owned.length > 0
+							? `${owned.length} position${owned.length == 1 ? "" : "s"} without debt`
+							: "No open positions"
 					}
 				>
-					<Action href="/mint" label={mine.length > 0 ? "Borrow more" : "Borrow ZCHF"} event="overview_borrow" />
+					{/* an existing borrower goes on in My Positions, which is not in the main navigation */}
+					{isConnected && owned.length > 0 ? (
+						<Action href="/mypositions" label="Manage positions" event="overview_positions" />
+					) : (
+						<Action href="/mint" label="Borrow ZCHF" event="overview_borrow" />
+					)}
 				</Position>
 
 				<Position
