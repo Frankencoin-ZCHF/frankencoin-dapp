@@ -56,19 +56,21 @@ export type CCIPLaneCapacity = {
 };
 
 const REFRESH_INTERVAL_MS = 30_000;
+const EMPTY_LANE: CCIPLaneCapacity = { outbound: null, inbound: null, loaded: false };
 
 /**
  * Reads both rate limiter buckets of the lane from `sourceChainId` to `destinationChainId` directly from the token pools.
  * Returns empty state while loading or when both chains are the same.
  */
 export function useCCIPLaneCapacity(sourceChainId: ChainId, destinationChainId: ChainId | undefined): CCIPLaneCapacity {
-	const [state, setState] = useState<CCIPLaneCapacity>({ outbound: null, inbound: null, loaded: false });
+	const [state, setState] = useState<CCIPLaneCapacity & { laneKey?: string }>(EMPTY_LANE);
+	const laneKey = `${sourceChainId}-${destinationChainId}`;
 
 	const visible = usePageVisible();
 
 	useEffect(() => {
 		if (destinationChainId === undefined || destinationChainId === sourceChainId) {
-			setState({ outbound: null, inbound: null, loaded: false });
+			setState(EMPTY_LANE);
 			return;
 		}
 
@@ -78,7 +80,7 @@ export function useCCIPLaneCapacity(sourceChainId: ChainId, destinationChainId: 
 		const source = ADDRESS[sourceChainId];
 		const destination = ADDRESS[destinationChainId];
 		if (!source?.ccipTokenPool || !destination?.ccipTokenPool) {
-			setState({ outbound: null, inbound: null, loaded: false });
+			setState(EMPTY_LANE);
 			return;
 		}
 
@@ -107,6 +109,7 @@ export function useCCIPLaneCapacity(sourceChainId: ChainId, destinationChainId: 
 						outbound: outbound as CCIPRateLimiterState,
 						inbound: inbound as CCIPRateLimiterState,
 						loaded: true,
+						laneKey,
 					});
 				}
 			} catch (error) {
@@ -121,10 +124,25 @@ export function useCCIPLaneCapacity(sourceChainId: ChainId, destinationChainId: 
 			cancelled = true;
 			clearInterval(interval);
 		};
-	}, [sourceChainId, destinationChainId, visible]);
+	}, [sourceChainId, destinationChainId, visible, laneKey]);
 
-	return state;
+	// after switching chains the previous lane's reading stays in state until the new one arrives, never hand that out
+	return state.laneKey === laneKey ? state : EMPTY_LANE;
 }
+
+/**
+ * Amount that fits through the lane right now, i.e. the smaller of the two enabled buckets.
+ * Returns null while the lane is not loaded or when neither direction is rate limited.
+ */
+export const laneAvailableAmount = (lane: CCIPLaneCapacity): bigint | null => {
+	if (!lane.loaded) return null;
+	let available: bigint | null = null;
+	for (const state of [lane.outbound, lane.inbound]) {
+		if (!state?.isEnabled) continue;
+		if (available == null || state.tokens < available) available = state.tokens;
+	}
+	return available;
+};
 
 export const formatLaneAmount = (value: bigint) => formatCurrency(formatUnits(value, 18), 0, 0, FormatType.symbol);
 

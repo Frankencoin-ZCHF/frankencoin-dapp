@@ -1,5 +1,6 @@
 import AppCard from "@components/AppCard";
 import AppLink from "@components/AppLink";
+import BuyZchf from "@components/BuyZchf";
 import ChainLogo from "@components/ChainLogo";
 import LoadingSpin from "@components/LoadingSpin";
 import RollingNumber from "@components/RollingNumber";
@@ -58,6 +59,8 @@ export default function SavingsOverviewCard({ account, accounts, isLoading, upda
 					</div>
 				) : null}
 			</div>
+			{/* a reminder of where ZCHF can be bought, for the own account only */}
+			{!readOnly ? <BuyZchf variant="inline" source="savings" footer /> : null}
 		</AppCard>
 	);
 }

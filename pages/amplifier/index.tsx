@@ -163,6 +163,7 @@ function AmplifierDetails({ amplifier, chainId, overwrite }: DetailsProps) {
 					isLoading={isLoading}
 					apiError={apiError}
 					overwrite={overwrite}
+					created={createdPositions}
 					onAction={(action, position) => setDialog({ action, position })}
 				/>
 			</div>
