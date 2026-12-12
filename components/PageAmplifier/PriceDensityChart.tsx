@@ -1,5 +1,5 @@
 import dynamic from "next/dynamic";
-import { FormatType, formatCurrency } from "@utils";
+import { FormatType, escapeHtml, formatCurrency } from "@utils";
 
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
@@ -33,6 +33,8 @@ interface Props {
 	xMin: number;
 	xMax: number;
 	markers: PriceMarker[];
+	// price of which one percent is the price change that the capital density refers to, by default the middle of the axis
+	referencePrice?: number;
 	priceUnit: string;
 	valueUnit: string;
 	resolution?: number; // number of evenly spaced points of the price axis, in addition to the edges
@@ -43,8 +45,10 @@ interface Props {
 export const formatPrice = (value: number) => formatCurrency(value, 2, 4, FormatType.us);
 
 /**
- * Shows how capital is distributed over a price range, as stacked layers whose height is the capital per unit of
- * price, so that the area of a layer equals its capital.
+ * Shows how capital is distributed over a price range, as stacked layers whose height is the capital per price change
+ * of 1%, so that the area of a layer equals its capital. The price axis is linear, so the 1% are those of one
+ * reference price everywhere. This keeps the layers in proportion, at the cost of the height being off the capital
+ * per 1% of the local price by as much as that price differs from the reference price.
  */
 export default function PriceDensityChart({
 	layers,
@@ -52,6 +56,7 @@ export default function PriceDensityChart({
 	xMin,
 	xMax,
 	markers,
+	referencePrice,
 	priceUnit,
 	valueUnit,
 	resolution = 60,
@@ -74,8 +79,10 @@ export default function PriceDensityChart({
 	// Apex does not support numeric x axes on stacked charts, so the stacking is done manually:
 	// series i is the cumulative density of the layers up to i, drawn back to front (the total
 	// first) with opaque fills, so each layer remains visible as the band it adds to the stack.
+	// width of a price change of 1% on the price axis, which turns capital per unit of price into capital per 1%
+	const percent = (referencePrice && referencePrice > 0 ? referencePrice : (xMin + xMax) / 2) / 100;
 	const densities = layers.map((layer) => {
-		const values = xs.slice(0, -1).map((x, i) => layer.density(x, xs[i + 1]));
+		const values = xs.slice(0, -1).map((x, i) => layer.density(x, xs[i + 1]) * percent);
 		return [...values, values[values.length - 1] ?? 0]; // the last point only ends the last step
 	});
 	const cumulative = layers.map((layer, i) => ({
@@ -139,7 +146,7 @@ export default function PriceDensityChart({
 							style: { colors: "#6B7280", fontSize: "11px" },
 						},
 						title: {
-							text: `Capital Density (${valueUnit} per unit of price)`,
+							text: `Capital Density (${valueUnit} per 1% price change)`,
 							style: { color: "#6B7280", fontSize: "12px", fontWeight: 400 },
 						},
 					},
@@ -171,14 +178,14 @@ export default function PriceDensityChart({
 										row.color ? 400 : 600
 									};">
 										${row.color ? `<span style="width:8px;height:8px;border-radius:2px;background:${row.color};"></span>` : ""}
-										<span>${row.label}</span>
-										<span style="margin-left:auto;padding-left:12px;font-weight:${row.color ? 500 : 600};">${row.value}</span>
+										<span>${escapeHtml(row.label)}</span>
+										<span style="margin-left:auto;padding-left:12px;font-weight:${row.color ? 500 : 600};">${escapeHtml(row.value)}</span>
 									</div>`
 								)
 								.join("");
 							return `<div style="padding:8px 12px;font-size:12px;min-width:200px;">
-								<div style="font-weight:600;margin-bottom:4px;">${formatPrice(x)} ${priceUnit}</div>
-								${rows && tooltipNote ? `<div style="color:#6B7280;margin-bottom:4px;">${tooltipNote}</div>` : ""}
+								<div style="font-weight:600;margin-bottom:4px;">${formatPrice(x)} ${escapeHtml(priceUnit)}</div>
+								${rows && tooltipNote ? `<div style="color:#6B7280;margin-bottom:4px;">${escapeHtml(tooltipNote)}</div>` : ""}
 								${rows || `<div style="color:#6B7280;">No liquidity at this price</div>`}
 							</div>`;
 						},
