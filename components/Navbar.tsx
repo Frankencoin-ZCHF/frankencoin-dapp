@@ -10,24 +10,25 @@ import { track } from "../hooks/useAnalytics";
 import { useIndexerStatus } from "../hooks/useIndexerStatus";
 
 const MAIN_ITEMS = [
+	{ to: "/overview", name: "Overview" },
 	{ to: "/mint", name: "Borrow" },
-	{ to: "/mypositions", name: "My Positions" },
 	{ to: "/savings", name: "Earn" },
 	{ to: "/equity", name: "Invest" },
 ];
 
 const MORE_ITEMS = [
+	{ to: "/mypositions", name: "My Positions" },
 	{ to: "/transfer", name: "Transfer" },
 	{ to: "/monitoring", name: "Monitoring" },
 	{ to: "/governance", name: "Governance" },
 	{ to: "/report", name: "Accounting Report" },
 ];
 
-function MoreDropdown() {
+function MoreDropdown({ items }: { items: typeof MORE_ITEMS }) {
 	const [open, setOpen] = useState(false);
 	const ref = useRef<HTMLDivElement>(null);
 	const router = useRouter();
-	const isActive = MORE_ITEMS.some((item) => router.pathname.includes(item.to));
+	const isActive = items.some((item) => router.pathname.includes(item.to));
 
 	useEffect(() => {
 		function handleClickOutside(e: MouseEvent) {
@@ -61,7 +62,7 @@ function MoreDropdown() {
 			</button>
 			{open && (
 				<div className="absolute top-full right-0 t-0 mt-1 px-2 grid gap-1 rounded-lg bg-menu-back border border-menu-separator shadow-md py-1 z-50">
-					{MORE_ITEMS.map((item) => (
+					{items.map((item) => (
 						<div key={item.to} onClick={() => setOpen(false)}>
 							<NavButton to={item.to} name={item.name} />
 						</div>
@@ -97,12 +98,9 @@ export default function Navbar() {
 		</AppBanner>
 	);
 
-	let mainItems = MAIN_ITEMS;
-	if (!address) {
-		mainItems = mainItems.filter((i) => i.to != "/mypositions");
-	}
-
-	let allItems = [...mainItems, ...MORE_ITEMS];
+	// My Positions has nothing to show without a wallet
+	const moreItems = address ? MORE_ITEMS : MORE_ITEMS.filter((i) => i.to != "/mypositions");
+	const allItems = [...MAIN_ITEMS, ...moreItems];
 
 	return (
 		<>
@@ -121,13 +119,13 @@ export default function Navbar() {
 					{/* Center: desktop nav / mobile wallet */}
 					<div className="flex justify-center">
 						<ul className="hidden md:flex gap-2 lg:gap-3">
-							{mainItems.map((item) => (
+							{MAIN_ITEMS.map((item) => (
 								<li key={item.to}>
 									<NavButton to={item.to} name={item.name} />
 								</li>
 							))}
 							<li>
-								<MoreDropdown />
+								<MoreDropdown items={moreItems} />
 							</li>
 						</ul>
 						<div className="md:hidden">

@@ -12,6 +12,7 @@ import { TxToast, renderErrorTxToast } from "@components/TxToast";
 import { toast } from "react-toastify";
 import { WAGMI_CONFIG } from "../../app.config";
 import TokenInputSelect from "@components/Input/TokenInputSelect";
+import BuyZchf from "@components/BuyZchf";
 import { ADDRESS, FCSABI } from "@frankencoin/zchf";
 import { mainnet } from "viem/chains";
 import GuardSupportedChain from "@components/Guards/GuardSupportedChain";
@@ -242,6 +243,7 @@ export default function EquityInteractionWithZCHFFCS({ tokenFromTo, setTokenFrom
 					limitLabel="Balance"
 					limitValue={direction ? undefined : fcsValueLabel}
 				/>
+				{direction ? <BuyZchf variant="inline" source="equity" className="mt-2 px-1" /> : null}
 
 				<div className="py-4 text-center z-0">
 					<AppButton

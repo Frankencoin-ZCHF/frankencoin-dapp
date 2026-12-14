@@ -21,9 +21,19 @@ interface Props {
 	label?: string;
 	compact?: boolean;
 	secondary?: boolean;
+	onSuccess?: () => void; // the sync is confirmed on mainnet — it still takes a while to arrive on the target chain
 }
 
-export default function GovernanceSyncAction({ targetChainId, voters, disabled, system = "fps", label, compact, secondary }: Props) {
+export default function GovernanceSyncAction({
+	targetChainId,
+	voters,
+	disabled,
+	system = "fps",
+	label,
+	compact,
+	secondary,
+	onSuccess,
+}: Props) {
 	const [isAction, setAction] = useState<boolean>(false);
 	const { address } = useConnection();
 	const isFcs = system === "fcs";
@@ -94,6 +104,7 @@ export default function GovernanceSyncAction({ targetChainId, voters, disabled, 
 			});
 
 			track("votes_synced", { chain: targetChain?.name, voters: voters.length, system });
+			onSuccess?.();
 		} catch (error) {
 			toast.error(renderErrorTxToast(error));
 		} finally {

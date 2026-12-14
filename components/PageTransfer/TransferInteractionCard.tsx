@@ -17,7 +17,7 @@ import TransferDetailsCard from "./TransferDetailsCard";
 import { AppKitNetwork } from "@reown/appkit/networks";
 import { useAppKitNetwork } from "@reown/appkit/react";
 import { getChain } from "@utils";
-import { formatLaneAmount, laneRefillLabel, useCCIPLaneCapacity } from "../../hooks/useCCIPLaneCapacity";
+import { formatLaneAmount, laneAvailableAmount, laneRefillLabel, useCCIPLaneCapacity } from "../../hooks/useCCIPLaneCapacity";
 import { useCCIPSupportedDestinations } from "../../hooks/useCCIPSupportedLanes";
 
 export default function TransferInteractionCard() {
@@ -49,6 +49,10 @@ export default function TransferInteractionCard() {
 	const isLaneSupported =
 		!isCrossChain || supportedDestinations == undefined || supportedDestinations.includes(recipientChain.id as ChainId);
 	const lane = useCCIPLaneCapacity(chainId, isCrossChain && isLaneSupported ? (recipientChain.id as ChainId) : undefined);
+
+	// a cross chain transfer cannot exceed what the lane can take right now, so "Max" is the smaller of that and the balance
+	const laneAvailable = isCrossChain ? laneAvailableAmount(lane) : null;
+	const maxAmount = laneAvailable != null && laneAvailable < balance ? laneAvailable : balance;
 
 	useEffect(() => {
 		if (isLoaded) {
@@ -192,7 +196,7 @@ export default function TransferInteractionCard() {
 					value={amount.toString()}
 					digit={18}
 					onChange={onChangeAmount}
-					max={balance}
+					max={maxAmount}
 					reset={0n}
 					limit={balance}
 					limitDigit={18}

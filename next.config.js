@@ -2,6 +2,8 @@
 
 const nextConfig = {
 	reactStrictMode: true,
+	// New visitors start on /overview instead of the Borrow table (static redirect, no server function).
+	redirects: async () => [{ source: "/", destination: "/overview", permanent: false }],
 	transpilePackages: ["@frankencoin/zchf", "@frankencoin/api"],
 
 	webpack: (config) => {

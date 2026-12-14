@@ -7,8 +7,12 @@ import { fetchPositionsList } from "../../redux/slices/positions.slice";
 import AppTitle from "@components/AppTitle";
 import AppHeroSteps from "@components/AppHeroSteps";
 import AppButtonSecondary from "@components/AppButtonSecondary";
+import AppLink from "@components/AppLink";
+import { useOwnedPositions } from "@hooks";
 
 export default function Borrow() {
+	const owned = useOwnedPositions();
+
 	useEffect(() => {
 		store.dispatch(fetchPositionsList());
 	}, []);
@@ -21,7 +25,15 @@ export default function Borrow() {
 
 			<AppTitle title="Borrow Frankencoins">
 				<div className="text-text-secondary">
-					Deposit a collateral and mint new Frankencoins against it. The collateral stays locked until you return the minted coins.
+					Deposit a collateral and mint new Frankencoins against it. The collateral stays locked until you return the minted
+					coins.
+					{/* My Positions is not in the main navigation, so existing borrowers get the way there up front */}
+					{owned.length > 0 && (
+						<>
+							{" "}
+							<AppLink className="" label="View my existing positions" href="/mypositions" />.
+						</>
+					)}
 				</div>
 			</AppTitle>
 
