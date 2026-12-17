@@ -5,7 +5,7 @@ import { Address, decodeEventLog, formatUnits, isAddress, maxUint256, parseUnits
 import TokenInput from "@components/Input/TokenInput";
 import { useTokenData, useUserBalance, useLiveBlockNumber } from "@hooks";
 import { useState } from "react";
-import AppButton from "@components/AppButton";
+import AppApproveAction from "@components/AppApproveAction";
 import { useConnection, useChainId } from "wagmi";
 import { erc20Abi } from "viem";
 import { readContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
@@ -30,7 +30,7 @@ import AppCard from "@components/AppCard";
 import StatRow from "@components/PageMonitoring/StatRow";
 
 // below this, bidders realistically cannot end a challenge before the system starts making a loss
-const MIN_LIQUIDATION_WINDOW_SECONDS = 30;
+const MIN_LIQUIDATION_WINDOW_SECONDS = 60;
 const LIQUIDATION_WINDOW_ISSUE_URL = "https://github.com/Frankencoin-ZCHF/Frankencoin/issues/52";
 
 export default function PositionCreate({}) {
@@ -56,10 +56,7 @@ export default function PositionCreate({}) {
 	const [durationError, setDurationError] = useState("");
 
 	// Soft limit warnings (non-blocking)
-	const [limitWarning, setLimitWarning] = useState("");
-	const [bufferWarning, setBufferWarning] = useState("");
 	const [durationWarning, setDurationWarning] = useState("");
-	const [minCollWarning, setMinCollWarning] = useState("");
 	const [isConfirming, setIsConfirming] = useState("");
 	const [isInit, setIsInit] = useState(false);
 
@@ -78,11 +75,15 @@ export default function PositionCreate({}) {
 		(state: RootState) => state.savings.leadrateRate.rate?.[mainnet.id]?.[normalizeAddress(ADDRESS[mainnet.id].savingsV2)]?.approvedRate
 	);
 
+	// opening a position reverts if the wallet cannot pay the proposal fee
+	const hasInsufficientFee = !!account.address && userBalance[mainnet.id].frankencoin < parseUnits(proposalFee.toString(), 18);
+
 	// Interest is charged on the full minted amount, but the reserve is retained, so the
 	// rate relative to the amount actually paid out is (base rate + risk premium) / (1 - reserve).
-	const nominalInterestPPM = (leadratePPM ?? 0) + Number(interest);
+	// @dev: the leadrate is only fetched at app start; while it is missing, show "-" rather than a rate without it.
 	const reserveRatio = Number(buffer) / 1_000_000;
-	const effectiveInterest = reserveRatio < 1 ? nominalInterestPPM / 1_000_000 / (1 - reserveRatio) : undefined;
+	const effectiveInterest =
+		leadratePPM !== undefined && reserveRatio < 1 ? (leadratePPM + Number(interest)) / 1_000_000 / (1 - reserveRatio) : undefined;
 
 	// Worst case from issue #52: the owner raises the liquidation price to the maximum the position contract
 	// accepts (price * minimumCollateral <= limit * 10**18). The auction price then declines linearly from that
@@ -200,13 +201,6 @@ export default function PositionCreate({}) {
 	const onChangeLimitAmount = (value: string) => {
 		const valueBigInt = BigInt(value);
 		setLimitAmount(valueBigInt);
-
-		// Soft limit: warn if limit exceeds 2.5 million ZCHF
-		if (valueBigInt > parseUnits("2500000", 18)) {
-			setLimitWarning("Recommended: limit should not exceed 2.5 million ZCHF");
-		} else {
-			setLimitWarning("");
-		}
 	};
 
 	const onChangeCollateralAddress = (addr: string) => {
@@ -253,17 +247,9 @@ export default function PositionCreate({}) {
 		if (collValue < parseUnits("5000", 36)) {
 			setLiqPriceError("The liquidation value of the collateral must be at least 5000 ZCHF");
 			setMinCollAmountError("The collateral must be worth at least 5000 ZCHF");
-			setMinCollWarning("");
 		} else {
 			setLiqPriceError("");
 			setMinCollAmountError("");
-
-			// Soft limit: warn if minimum collateral is below 7500 ZCHF
-			if (collValue < parseUnits("7500", 36)) {
-				setMinCollWarning("Recommended: minimum collateral should be worth at least 7500 ZCHF");
-			} else {
-				setMinCollWarning("");
-			}
 		}
 	}
 
@@ -276,13 +262,6 @@ export default function PositionCreate({}) {
 			setBufferError("Buffer must be at least 10%");
 		} else {
 			setBufferError("");
-		}
-
-		// Soft limit: warn if reserve ratio is below 20%
-		if (valueBigInt < 200_000n && valueBigInt >= 100_000n) {
-			setBufferWarning("Recommended: reserve ratio should be at least 20%");
-		} else {
-			setBufferWarning("");
 		}
 	};
 
@@ -462,9 +441,7 @@ export default function PositionCreate({}) {
 								value={proposalFee.toString()}
 								onChange={onChangeProposalFee}
 								digit={0}
-								error={
-									account.address && userBalance[mainnet.id].frankencoin < BigInt(1000 * 1e18) ? "Not enough ZCHF" : ""
-								}
+								error={hasInsufficientFee ? "Not enough ZCHF" : ""}
 								disabled={true}
 								placeholder="Amount"
 							/>
@@ -503,25 +480,10 @@ export default function PositionCreate({}) {
 							onChange={onChangeCollateralAddress}
 							autoFocus={true}
 						/>
-						{collTokenData.symbol != "NaN" && initialCollAmount > userAllowance ? (
-							<AppButton
-								className="-mt-4"
-								isLoading={isConfirming == "approve"}
-								disabled={
-									collTokenData.symbol == "NaN" || (userAllowance > minCollAmount && userAllowance > initialCollAmount)
-								}
-								onClick={() => handleApprove()}
-							>
-								Approve {collTokenData.symbol == "NaN" ? "" : "Handling of " + collTokenData.symbol}
-							</AppButton>
-						) : (
-							""
-						)}
 						<TokenInput
 							label="Minimum Collateral"
 							symbol={collTokenData.symbol}
 							error={minCollAmountError}
-							warning={minCollWarning}
 							hideMaxLabel
 							value={minCollAmount.toString()}
 							onChange={onChangeMinCollAmount}
@@ -548,7 +510,6 @@ export default function PositionCreate({}) {
 							hideMaxLabel
 							symbol="ZCHF"
 							error={limitAmountError}
-							warning={limitWarning}
 							// min={parseEther("200000")}
 							// max={parseEther("10000000")}
 							// reset={parseEther("1000000")}
@@ -602,7 +563,6 @@ export default function PositionCreate({}) {
 								label="Retained Reserve"
 								symbol="%"
 								error={bufferError}
-								warning={bufferWarning}
 								digit={4}
 								value={buffer.toString()}
 								onChange={onChangeBuffer}
@@ -620,10 +580,8 @@ export default function PositionCreate({}) {
 							/>
 						</div>
 						<div>
-							<StatRow label="Worst Case Liquidation Window">
-								<span className={isLiquidationWindowTooShort ? "text-amber-500" : ""}>
-									{liquidationWindowSeconds === undefined ? "-" : formatDurationExact(liquidationWindowSeconds)}
-								</span>
+							<StatRow label="Worst Case Liquidation Window" warning={isLiquidationWindowTooShort}>
+								{liquidationWindowSeconds === undefined ? "-" : formatDurationExact(liquidationWindowSeconds)}
 							</StatRow>
 							<div className="text-text-secondary text-sm">
 								{liquidationWindowSeconds !== undefined &&
@@ -631,26 +589,24 @@ export default function PositionCreate({}) {
 								See <AppLink label={"issue #52"} href={LIQUIDATION_WINDOW_ISSUE_URL} external={true} className="pr-1" />
 								for why this should be at least a minute.
 							</div>
-							{isLiquidationWindowTooShort && (
-								<div className="mt-2 text-sm text-amber-500">
-									Warning: a liquidation window of less than {MIN_LIQUIDATION_WINDOW_SECONDS} seconds does not give
-									bidders enough time to end a challenge at a fair price. Increase the minimum collateral, the retained
-									reserve or the auction duration, or lower the minting limit.
-								</div>
-							)}
 						</div>
 					</AppCard>
 				</section>
 
-				<div className="mx-auto mt-8 w-72 max-w-full flex-col">
+				<div className="mx-auto mt-8 w-full max-w-xl">
 					<GuardSupportedChain chain={mainnet}>
-						<AppButton
-							disabled={minCollAmount == 0n || userAllowance < initialCollAmount || initialCollAmount == 0n || hasFormError()}
-							isLoading={isConfirming == "open"}
-							onClick={() => handleOpenPosition()}
-						>
-							Propose Position
-						</AppButton>
+						<AppApproveAction
+							tokenSymbol={collTokenData.symbol == "NaN" ? "Collateral" : collTokenData.symbol}
+							actionLabel="Propose Position"
+							needsApproval={collTokenData.symbol == "NaN" || userAllowance == 0n || initialCollAmount > userAllowance}
+							isApproving={isConfirming == "approve"}
+							isActing={isConfirming == "open"}
+							disabled={collTokenData.symbol == "NaN"}
+							actionDisabled={minCollAmount == 0n || initialCollAmount == 0n || hasInsufficientFee || hasFormError()}
+							hint={hasInsufficientFee ? `You need ${proposalFee} ZCHF in your wallet to pay the proposal fee.` : undefined}
+							onApprove={() => handleApprove()}
+							onAction={() => handleOpenPosition()}
+						/>
 					</GuardSupportedChain>
 				</div>
 			</div>
