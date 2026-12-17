@@ -75,6 +75,9 @@ export default function PositionCreate({}) {
 		(state: RootState) => state.savings.leadrateRate.rate?.[mainnet.id]?.[normalizeAddress(ADDRESS[mainnet.id].savingsV2)]?.approvedRate
 	);
 
+	// opening a position reverts if the wallet cannot pay the proposal fee
+	const hasInsufficientFee = !!account.address && userBalance[mainnet.id].frankencoin < parseUnits(proposalFee.toString(), 18);
+
 	// Interest is charged on the full minted amount, but the reserve is retained, so the
 	// rate relative to the amount actually paid out is (base rate + risk premium) / (1 - reserve).
 	// @dev: the leadrate is only fetched at app start; while it is missing, show "-" rather than a rate without it.
@@ -438,9 +441,7 @@ export default function PositionCreate({}) {
 								value={proposalFee.toString()}
 								onChange={onChangeProposalFee}
 								digit={0}
-								error={
-									account.address && userBalance[mainnet.id].frankencoin < BigInt(1000 * 1e18) ? "Not enough ZCHF" : ""
-								}
+								error={hasInsufficientFee ? "Not enough ZCHF" : ""}
 								disabled={true}
 								placeholder="Amount"
 							/>
@@ -601,7 +602,8 @@ export default function PositionCreate({}) {
 							isApproving={isConfirming == "approve"}
 							isActing={isConfirming == "open"}
 							disabled={collTokenData.symbol == "NaN"}
-							actionDisabled={minCollAmount == 0n || initialCollAmount == 0n || hasFormError()}
+							actionDisabled={minCollAmount == 0n || initialCollAmount == 0n || hasInsufficientFee || hasFormError()}
+							hint={hasInsufficientFee ? `You need ${proposalFee} ZCHF in your wallet to pay the proposal fee.` : undefined}
 							onApprove={() => handleApprove()}
 							onAction={() => handleOpenPosition()}
 						/>
