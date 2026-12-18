@@ -1,3 +1,4 @@
+import Notice from "@components/Notice";
 import { useEffect, useState } from "react";
 import Head from "next/head";
 import { useRouter } from "next/router";
@@ -50,9 +51,7 @@ export default function ChallengePlaceBid() {
 				/>
 
 				<div className="mt-8">
-					<div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/30 px-4 py-3 text-sm text-blue-600 dark:text-blue-400">
-						This auction could not be found. It may have already ended or the data is still loading.
-					</div>
+					<Notice>This auction could not be found. It may have already ended or the data is still loading.</Notice>
 				</div>
 			</div>
 		);

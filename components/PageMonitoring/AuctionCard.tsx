@@ -1,3 +1,4 @@
+import AppBox from "@components/AppBox";
 import { ChallengeQuery, PositionQuery } from "@frankencoin/api";
 import { formatUnits } from "viem";
 import { formatCurrency, formatDate, normalizeAddress } from "@utils";
@@ -20,7 +21,7 @@ export default function AuctionCard({ position, challenge }: Props) {
 	const liqPrice = formatCurrency(formatUnits(BigInt(challenge.liqPrice), priceDigit), 2, 2);
 
 	return (
-		<div className="rounded-lg bg-card-content-primary p-3 flex flex-col gap-2">
+		<AppBox className="flex flex-col gap-2">
 			<div className="text-sm font-semibold text-text-primary">Auction #{String(challenge.number)}</div>
 
 			<StatRow label="Remaining">
@@ -40,6 +41,6 @@ export default function AuctionCard({ position, challenge }: Props) {
 			>
 				Place Bid
 			</AppButton>
-		</div>
+		</AppBox>
 	);
 }

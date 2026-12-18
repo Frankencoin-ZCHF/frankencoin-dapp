@@ -1,3 +1,4 @@
+import Notice from "@components/Notice";
 import Head from "next/head";
 import MypositionsTable from "@components/PageMypositions/MypositionsTable";
 import MyPositionsAmplifiedTable from "@components/PageMypositions/MyPositionsAmplifiedTable";
@@ -11,8 +12,6 @@ import { useQuery } from "@tanstack/react-query";
 import { ownerReportQuery, ownerValueLockedQuery, useMintingUpdates } from "@data";
 import AppTitle from "@components/AppTitle";
 import AppLink from "@components/AppLink";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
 import { useContractUrl } from "@hooks";
 import { useConnection } from "wagmi";
 import ReportsPositionsYearlyTable from "@components/PageReports/ReportsPositionsYearlyTable";
@@ -54,14 +53,11 @@ export default function Positions() {
 			</Head>
 
 			{overwrite && (
-				<div className="mb-4 flex items-center gap-3 rounded-lg bg-card-content-primary p-4 text-text-secondary">
-					<FontAwesomeIcon icon={faCircleInfo} className="h-5 w-5 flex-shrink-0 text-text-secondary" />
-					<span>
-						Showing the public view for positions owned by{" "}
-						<AppLink className="" label={shortenAddress(overwrite)} href={accountUrl} external={true} /> and not the connected
-						wallet.
-					</span>
-				</div>
+				<Notice className="mb-4">
+					Showing the public view for positions owned by{" "}
+					<AppLink className="" label={shortenAddress(overwrite)} href={accountUrl} external={true} /> and not the connected
+					wallet.
+				</Notice>
 			)}
 
 			{/* Section Positions */}

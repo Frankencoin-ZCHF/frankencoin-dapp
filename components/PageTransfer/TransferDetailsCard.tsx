@@ -1,5 +1,6 @@
 import AppCard from "@components/AppCard";
 import { Address, formatUnits, isAddress, zeroAddress } from "viem";
+import { KeyValueList, KeyValueRow } from "@components/KeyValue";
 import AppLink from "@components/AppLink";
 import { mainnet } from "viem/chains";
 import { ContractUrl, shortenAddress } from "@utils";
@@ -32,75 +33,49 @@ export default function TransferDetailsCard({ senderAddress, recipientAddress, c
 	recipientAddress = recipientAddress || zeroAddress;
 
 	return (
-		<AppCard>
-			<div className="md:mt-4 text-lg font-bold text-center">Outcome</div>
-			<div className="p-4 flex flex-col gap-2">
-				<div className="flex">
-					<div className="flex-1 text-text-secondary">Sender</div>
+		<AppCard title="Outcome">
+			<KeyValueList className="p-4">
+				<KeyValueRow label="Sender">
 					<AppLink
 						className=""
 						label={isAddress(senderAddress) ? shortenAddress(senderAddress) : "Invalid Input"}
 						href={ContractUrl(senderAddress || zeroAddress, chain)}
 						external={true}
 					/>
-				</div>
+				</KeyValueRow>
+				<KeyValueRow label="From">{chain?.name}</KeyValueRow>
 
-				<div className="flex">
-					<div className="flex-1 text-text-secondary">From</div>
-					<div className="">{chain?.name}</div>
-				</div>
+				<div className="md:mt-4" />
 
-				<div className="md:mt-4 text-lg font-bold text-center"></div>
-
-				<div className="flex">
-					<div className="flex-1 text-text-secondary">Recipient</div>
+				<KeyValueRow label="Recipient">
 					<AppLink
 						className=""
 						label={isAddress(recipientAddress) ? shortenAddress(recipientAddress) : "Invalid Input"}
 						href={ContractUrl(recipientAddress || zeroAddress, recipientChain)}
 						external={true}
 					/>
-				</div>
+				</KeyValueRow>
+				<KeyValueRow label="To">{recipientChain?.name}</KeyValueRow>
+			</KeyValueList>
 
-				<div className="flex">
-					<div className="flex-1 text-text-secondary">To</div>
-					<div className="">{recipientChain?.name}</div>
-				</div>
-			</div>
-
-			<div className="md:mt-8 text-lg font-bold text-center">CCIP Details</div>
-			<div className="p-4 flex flex-col gap-2">
-				<div className="flex">
-					<div className="flex-1 text-text-secondary">Bridging ZCHF</div>
-					<div className="">{isSameChain ? "False" : "True"}</div>
-				</div>
+			<div className="md:mt-4 text-lg font-bold text-text-primary">CCIP Details</div>
+			<KeyValueList className="p-4">
+				<KeyValueRow label="Bridging ZCHF">{isSameChain ? "False" : "True"}</KeyValueRow>
 
 				{!isSameChain && lane && (
 					<>
-						<div className="flex">
-							<div className="flex-1 text-text-secondary">Outgoing Lane</div>
-							<div className="">{formatLaneState(lane.outbound)}</div>
-						</div>
-
-						<div className="flex">
-							<div className="flex-1 text-text-secondary">Incoming Lane</div>
-							<div className="">{formatLaneState(lane.inbound)}</div>
-						</div>
+						<KeyValueRow label="Outgoing Lane">{formatLaneState(lane.outbound)}</KeyValueRow>
+						<KeyValueRow label="Incoming Lane">{formatLaneState(lane.inbound)}</KeyValueRow>
 					</>
 				)}
 
-				<div className="flex">
-					<div className="flex-1 text-text-secondary">CCIP Fee</div>
-					<div className="">
-						{Math.round(Number(formatUnits(ccipFee, 18)) * 100000000) / 100000000} {chain?.nativeCurrency.symbol}
-					</div>
-				</div>
-
-				<div className="flex">
-					<div className="flex-1 text-text-secondary">CCIP Explorer</div>
+				<KeyValueRow label="CCIP Fee">
+					{Math.round(Number(formatUnits(ccipFee, 18)) * 100000000) / 100000000} {chain?.nativeCurrency.symbol}
+				</KeyValueRow>
+				<KeyValueRow label="CCIP Explorer">
 					<AppLink className="" label="All Transfers" external={true} href={ccipExplorerUrl} />
-				</div>
-			</div>
+				</KeyValueRow>
+			</KeyValueList>
 		</AppCard>
 	);
 }

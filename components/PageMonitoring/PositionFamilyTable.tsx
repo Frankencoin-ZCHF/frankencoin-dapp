@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { formatUnits } from "viem";
 import { PositionQuery } from "@frankencoin/api";
@@ -8,19 +8,35 @@ import TableBody from "@components/Table/TableBody";
 import TableRow from "@components/Table/TableRow";
 import TableRowEmpty from "@components/Table/TableRowEmpty";
 import AppLink from "@components/AppLink";
+import { useTableSort } from "@components/DataTable";
 import { usePositionIndex } from "@data";
 import { formatCurrency, formatDate, normalizeAddress, shortenAddress } from "@utils";
 
-const HEADERS = ["Position", "Owner", "Minted", "Collateral", "Liq. Price", "Expiration"];
+const coll = (p: PositionQuery) => parseFloat(formatUnits(BigInt(p.collateralBalance), p.collateralDecimals));
+const liq = (p: PositionQuery) => parseFloat(formatUnits(BigInt(p.price), 36 - p.collateralDecimals));
+
+const COLUMNS: { header: string; sort: (a: PositionQuery, b: PositionQuery) => number }[] = [
+	// the original leads, clones follow by age (this column sorts that way first)
+	{
+		header: "Position",
+		sort: (a, b) => {
+			if (a.isOriginal !== b.isOriginal) return a.isOriginal ? 1 : -1;
+			return b.created - a.created;
+		},
+	},
+	{ header: "Owner", sort: (a, b) => b.owner.localeCompare(a.owner) },
+	{ header: "Minted", sort: (a, b) => Number(BigInt(a.minted) - BigInt(b.minted)) },
+	{ header: "Collateral", sort: (a, b) => coll(a) - coll(b) },
+	{ header: "Liq. Price", sort: (a, b) => liq(a) - liq(b) },
+	{ header: "Expiration", sort: (a, b) => a.expiration - b.expiration },
+];
+const HEADERS = COLUMNS.map((c) => c.header);
 
 interface Props {
 	position: PositionQuery; // the position currently being viewed
 }
 
 export default function PositionFamilyTable({ position }: Props) {
-	const [tab, setTab] = useState(HEADERS[0]);
-	const [reverse, setReverse] = useState(false);
-
 	const router = useRouter();
 	const { open: all } = usePositionIndex();
 
@@ -30,43 +46,13 @@ export default function PositionFamilyTable({ position }: Props) {
 		return all.filter((p) => normalizeAddress(p.original) === original);
 	}, [all, position.original]);
 
-	const sorted = useMemo(() => {
-		const s = [...family].sort((a, b) => {
-			// default order: the original leads, clones follow by age
-			if (tab === HEADERS[0]) {
-				if (a.isOriginal !== b.isOriginal) return a.isOriginal ? -1 : 1;
-				return a.created - b.created;
-			}
-			if (tab === HEADERS[1]) return a.owner.localeCompare(b.owner);
-			if (tab === HEADERS[2]) return Number(BigInt(b.minted) - BigInt(a.minted));
-			if (tab === HEADERS[3]) {
-				const coll = (p: PositionQuery) => parseFloat(formatUnits(BigInt(p.collateralBalance), p.collateralDecimals));
-				return coll(b) - coll(a);
-			}
-			if (tab === HEADERS[4]) {
-				const liq = (p: PositionQuery) => parseFloat(formatUnits(BigInt(p.price), 36 - p.collateralDecimals));
-				return liq(b) - liq(a);
-			}
-			if (tab === HEADERS[5]) return b.expiration - a.expiration;
-			return 0;
-		});
-		return reverse ? s.reverse() : s;
-	}, [family, tab, reverse]);
-
-	const handleTabChange = (header: string) => {
-		if (tab === header) {
-			setReverse((r) => !r);
-		} else {
-			setTab(header);
-			setReverse(false);
-		}
-	};
+	const { sorted, tab, reverse, onSort } = useTableSort(family, COLUMNS, "Position");
 
 	const current = normalizeAddress(position.position);
 
 	return (
 		<Table>
-			<TableHead headers={HEADERS} tab={tab} reverse={reverse} tabOnChange={handleTabChange} />
+			<TableHead headers={HEADERS} tab={tab} reverse={reverse} tabOnChange={onSort} />
 			<TableBody>
 				{sorted.length === 0 ? (
 					<TableRowEmpty>No related positions found.</TableRowEmpty>

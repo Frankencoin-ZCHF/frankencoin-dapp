@@ -1,4 +1,5 @@
 import AppBox from "@components/AppBox";
+import AppCard from "@components/AppCard";
 import DisplayAmount from "@components/DisplayAmount";
 import DisplayLabel from "@components/DisplayLabel";
 import { usePoolStats } from "@hooks";
@@ -92,7 +93,7 @@ export default function EquityFPSDetailsCard({ equityTrades }: Props) {
 	}
 
 	return (
-		<div className="bg-card-body-primary rounded-lg p-4 grid grid-cols-1 lg:grid-cols-3 gap-4">
+		<AppCard className="p-4 grid grid-cols-1 lg:grid-cols-3 gap-4">
 			{/* @dev: lg:-mb-5 cancels the bottom margin built into TabInput, so the timeframe tabs end flush with the stat boxes. */}
 			<div id="chart-timeline" className="lg:col-span-2 flex flex-col lg:-mb-5">
 				<TabInput tabs={TypeCharts} tab={typechart} setTab={setTypechart} />
@@ -256,6 +257,6 @@ export default function EquityFPSDetailsCard({ equityTrades }: Props) {
 					<DisplayOutputAlignedRight amount={returnOnEquity * 100n} unit="%" />
 				</AppBox>
 			</div>
-		</div>
+		</AppCard>
 	);
 }

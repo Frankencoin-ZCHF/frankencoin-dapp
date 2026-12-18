@@ -6,6 +6,7 @@ import { Address, erc20Abi, formatUnits, Hash, maxUint256 } from "viem";
 import { toast } from "react-toastify";
 import { ADDRESS, ChainIdSide } from "@frankencoin/zchf";
 import AppCard from "@components/AppCard";
+import { KeyValueList, KeyValueRow } from "@components/KeyValue";
 import AppButton from "@components/AppButton";
 import GuardSupportedChain from "@components/Guards/GuardSupportedChain";
 import TokenInput from "@components/Input/TokenInput";
@@ -220,26 +221,18 @@ export default function MigrationBridgeCard({ viewAddress, isViewingOtherAddress
 					</GuardSupportedChain>
 				</div>
 
-				<div className="flex flex-col gap-2 pt-3">
-					<div className="flex">
-						<div className="flex-1 text-text-secondary">Exchange rate</div>
-						<div className="">
-							1 svZCHF = {formatCurrency(formatUnits(svZchfPrice ?? 10n ** 18n, 18), 4, 4, FormatType.us)} ZCHF
-						</div>
-					</div>
+				<KeyValueList className="pt-3">
+					<KeyValueRow label="Exchange rate">
+						1 svZCHF = {formatCurrency(formatUnits(svZchfPrice ?? 10n ** 18n, 18), 4, 4, FormatType.us)} ZCHF
+					</KeyValueRow>
 
-					<hr className="border-slate-700 border-dashed" />
+					<hr className="border-card-input-border border-dashed" />
 
-					<div className="flex">
-						<div className="flex-1 text-text-secondary">You send</div>
-						<div className="">{formatCurrency(formatUnits(bridgeAmount, 18))} ZCHF</div>
-					</div>
-
-					<div className="flex font-bold">
-						<div className="flex-1 text-text-secondary">You receive</div>
-						<div className="">{formatCurrency(formatUnits(estimatedSvZchf ?? 0n, 18))} svZCHF</div>
-					</div>
-				</div>
+					<KeyValueRow label="You send">{formatCurrency(formatUnits(bridgeAmount, 18))} ZCHF</KeyValueRow>
+					<KeyValueRow label="You receive" strong>
+						{formatCurrency(formatUnits(estimatedSvZchf ?? 0n, 18))} svZCHF
+					</KeyValueRow>
+				</KeyValueList>
 			</div>
 		</AppCard>
 	);

@@ -1,15 +1,8 @@
-import { useState } from "react";
 import { MintingUpdateQuery, PositionQuery } from "@frankencoin/api";
-import Table from "@components/Table";
-import TableHead from "@components/Table/TableHead";
-import TableBody from "@components/Table/TableBody";
-import TableRow from "@components/Table/TableRow";
-import TableRowEmpty from "@components/Table/TableRowEmpty";
 import AppLink from "@components/AppLink";
+import DataTable, { Column } from "@components/DataTable";
 import { formatCurrency, formatDate, TxUrl } from "@utils";
 import { formatUnits, Hash } from "viem";
-
-const HEADERS = ["Date", "Price", "Δ Minted", "Δ Collateral", "Fee Paid"];
 
 type EnrichedUpdate = {
 	update: MintingUpdateQuery;
@@ -23,10 +16,20 @@ interface Props {
 	position: PositionQuery;
 }
 
-export default function MintingUpdatesTable({ updates, position }: Props) {
-	const [tab, setTab] = useState(HEADERS[0]);
-	const [reverse, setReverse] = useState(false);
+const diff = (a: bigint, b: bigint) => Number(a - b);
 
+/** Signed amount with a leading plus for increases, a dash for no change. */
+function Delta({ value, decimals, unit }: { value: bigint; decimals: number; unit: string }) {
+	if (value === 0n) return <span>—</span>;
+	return (
+		<span>
+			{value > 0n ? "+" : ""}
+			{formatCurrency(formatUnits(value, decimals))} {unit}
+		</span>
+	);
+}
+
+export default function MintingUpdatesTable({ updates, position }: Props) {
 	const priceDigit = 36 - position.collateralDecimals;
 
 	// Always compute deltas in chronological order (ascending count)
@@ -38,114 +41,68 @@ export default function MintingUpdatesTable({ updates, position }: Props) {
 		isFirst: i === 0,
 	}));
 
-	const sorted = [...enriched].sort((a, b) => {
-		switch (tab) {
-			case "Date":
-				return b.update.count - a.update.count;
-			case "Price":
-				return Number(BigInt(b.update.price) - BigInt(a.update.price));
-			case "Δ Minted":
-				return Number(b.mintDelta - a.mintDelta);
-			case "Δ Collateral":
-				return Number(b.collDelta - a.collDelta);
-			case "Fee Paid":
-				return Number(BigInt(b.update.feePaid) - BigInt(a.update.feePaid));
-			default:
-				return 0;
-		}
-	});
-
-	const displayed = reverse ? [...sorted].reverse() : sorted;
-
-	const handleTabChange = (header: string) => {
-		if (tab === header) setReverse((r) => !r);
-		else {
-			setTab(header);
-			setReverse(false);
-		}
-	};
-
-	return (
-		<Table>
-			<TableHead headers={HEADERS} tab={tab} reverse={reverse} tabOnChange={handleTabChange} />
-			<TableBody>
-				{displayed.length === 0 ? (
-					<TableRowEmpty>No minting updates found.</TableRowEmpty>
-				) : (
-					displayed.map(({ update, mintDelta, collDelta, isFirst }, idx) => (
-						<MintingUpdateRow
-							key={update.txHash || idx}
-							update={update}
-							position={position}
-							priceDigit={priceDigit}
-							mintDelta={mintDelta}
-							collDelta={collDelta}
-							isFirst={isFirst}
-							tab={tab}
-						/>
-					))
-				)}
-			</TableBody>
-		</Table>
-	);
-}
-
-interface RowProps {
-	update: MintingUpdateQuery;
-	position: PositionQuery;
-	priceDigit: number;
-	mintDelta: bigint;
-	collDelta: bigint;
-	isFirst: boolean;
-	tab: string;
-}
-
-function MintingUpdateRow({ update, position, priceDigit, mintDelta, collDelta, isFirst, tab }: RowProps) {
-	const feePaid = BigInt(update.feePaid);
-	const priceProposed = !isFirst && BigInt(update.priceAdjusted) > 0n;
-
-	return (
-		<TableRow headers={HEADERS} tab={tab} rawHeader={true}>
-			{/* Date → tx link */}
-			<div className="text-left">
+	const columns: Column<EnrichedUpdate>[] = [
+		{
+			header: "Date",
+			// date links to the tx
+			cell: ({ update }) => (
 				<AppLink className="" label={formatDate(update.created)} href={TxUrl(update.txHash as Hash)} external={true} />
-			</div>
+			),
+			sort: (a, b) => a.update.count - b.update.count,
+		},
+		{
+			header: "Price",
+			// highlighted if changed this tx
+			cell: ({ update, isFirst }) => (
+				<div className={`text-right ${!isFirst && BigInt(update.priceAdjusted) > 0n ? "text-amber-400 font-medium" : ""}`}>
+					{formatCurrency(formatUnits(BigInt(update.price), priceDigit))} ZCHF
+				</div>
+			),
+			sort: (a, b) => diff(BigInt(a.update.price), BigInt(b.update.price)),
+		},
+		{
+			header: "Δ Minted",
+			cell: ({ mintDelta }) => (
+				<div className="text-right">
+					<Delta value={mintDelta} decimals={18} unit="ZCHF" />
+				</div>
+			),
+			sort: (a, b) => diff(a.mintDelta, b.mintDelta),
+		},
+		{
+			header: "Δ Collateral",
+			cell: ({ collDelta }) => (
+				<div className="text-right">
+					<Delta value={collDelta} decimals={position.collateralDecimals} unit={position.collateralSymbol} />
+				</div>
+			),
+			sort: (a, b) => diff(a.collDelta, b.collDelta),
+		},
+		{
+			header: "Fee Paid",
+			cell: ({ update }) => {
+				const feePaid = BigInt(update.feePaid);
+				return (
+					<div className="text-right">
+						{feePaid > 0n ? (
+							<>{formatCurrency(formatUnits(feePaid, 18))} ZCHF</>
+						) : (
+							<span className="text-text-secondary">—</span>
+						)}
+					</div>
+				);
+			},
+			sort: (a, b) => diff(BigInt(a.update.feePaid), BigInt(b.update.feePaid)),
+		},
+	];
 
-			{/* Liq price — highlighted if changed this tx */}
-			<div className={`text-right ${priceProposed ? "text-amber-400 font-medium" : ""}`}>
-				{formatCurrency(formatUnits(BigInt(update.price), priceDigit))} ZCHF
-			</div>
-
-			{/* Δ Minted */}
-			<div className="text-right">
-				{mintDelta > 0n ? (
-					<span>+{formatCurrency(formatUnits(mintDelta, 18))} ZCHF</span>
-				) : mintDelta < 0n ? (
-					<span>{formatCurrency(formatUnits(mintDelta, 18))} ZCHF</span>
-				) : (
-					<span>—</span>
-				)}
-			</div>
-
-			{/* Δ Collateral */}
-			<div className="text-right">
-				{collDelta > 0n ? (
-					<span>
-						+{formatCurrency(formatUnits(collDelta, position.collateralDecimals))} {position.collateralSymbol}
-					</span>
-				) : collDelta < 0n ? (
-					<span>
-						{formatCurrency(formatUnits(collDelta, position.collateralDecimals))} {position.collateralSymbol}
-					</span>
-				) : (
-					<span>—</span>
-				)}
-			</div>
-
-			{/* Fee Paid */}
-			<div className="text-right">
-				{feePaid > 0n ? <>{formatCurrency(formatUnits(feePaid, 18))} ZCHF</> : <span className="text-text-secondary">—</span>}
-			</div>
-		</TableRow>
+	return (
+		<DataTable
+			rows={enriched}
+			columns={columns}
+			rowKey={(r) => `${r.update.txHash}-${r.update.count}`}
+			defaultSort="Date"
+			empty="No minting updates found."
+		/>
 	);
 }

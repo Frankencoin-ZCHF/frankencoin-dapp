@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Notice from "@components/Notice";
 import { waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { toast } from "react-toastify";
 import AppDialog from "@components/AppDialog";
@@ -105,10 +106,10 @@ export default function AmplifierPositionRemoveDialog({ stats, position, onClose
 			</div>
 
 			{expired && (
-				<div className="text-text-warning">
+				<Notice tone="warning">
 					This amplifier has expired. Anyone can now close this position and collect its liquidity at your expense, so you should
 					withdraw it now.
-				</div>
+				</Notice>
 			)}
 
 			<NormalInput

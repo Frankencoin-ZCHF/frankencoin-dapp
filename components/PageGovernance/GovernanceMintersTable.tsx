@@ -5,7 +5,8 @@ import Table from "../Table";
 import TableRowEmpty from "../Table/TableRowEmpty";
 import { useMinters } from "@data";
 import { MinterQuery } from "@frankencoin/api";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useTableSort } from "@components/DataTable";
 import { ChainId, SupportedChainsMap } from "@frankencoin/zchf";
 import GovernanceMintersRow from "./GovernanceMintersRow";
 
@@ -41,9 +42,6 @@ const chainName = (chainId: number): string => SupportedChainsMap[chainId as Cha
 
 export default function GovernanceMintersTable({ length, searchable }: Props) {
 	const headers: string[] = ["Date", "Minter", "Chain", "Comment", "State"];
-	const [tab, setTab] = useState<string>(headers[4]);
-	const [reverse, setReverse] = useState<boolean>(false);
-	const [list, setList] = useState<MinterQuery[]>([]);
 
 	const [searchQuery, setSearchQuery] = useState<string>("");
 	const [activeStates, setActiveStates] = useState<string[]>([]);
@@ -66,28 +64,15 @@ export default function GovernanceMintersTable({ length, searchable }: Props) {
 		  })
 		: minters;
 
-	const sorted: MinterQuery[] = sortMinters({
-		// @dev: somehow it does not transfer a "true array" and causes issues in sorting function
-		minters: [...filtered.slice(0, length)],
-		headers,
-		tab,
-		reverse,
-	});
-
-	useEffect(() => {
-		const idList = list.map((l) => `${l.chainId}:${l.minter}`).join("_");
-		const idSorted = sorted.map((l) => `${l.chainId}:${l.minter}`).join("_");
-		if (idList != idSorted) setList(sorted);
-	}, [list, sorted]);
-
-	const handleTabOnChange = function (e: string) {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			setReverse(false);
-			setTab(e);
-		}
-	};
+	// compare(a, b) is "ascending", the table starts with the descending order
+	const columns = [
+		{ header: headers[0], sort: (a: MinterQuery, b: MinterQuery) => a.applyDate - b.applyDate },
+		{ header: headers[1], sort: (a: MinterQuery, b: MinterQuery) => b.minter.localeCompare(a.minter) },
+		{ header: headers[2], sort: (a: MinterQuery, b: MinterQuery) => a.chainId - b.chainId },
+		{ header: headers[3], sort: (a: MinterQuery, b: MinterQuery) => b.applyMessage.localeCompare(a.applyMessage) },
+		{ header: headers[4], sort: (a: MinterQuery, b: MinterQuery) => minterState(a) - minterState(b) || a.applyDate - b.applyDate },
+	];
+	const { sorted: list, tab, reverse, onSort: handleTabOnChange } = useTableSort(filtered.slice(0, length), columns, headers[4]);
 
 	return (
 		<Table>
@@ -134,32 +119,4 @@ export default function GovernanceMintersTable({ length, searchable }: Props) {
 			</TableBody>
 		</Table>
 	);
-}
-
-type SortMinters = {
-	minters: MinterQuery[];
-	headers: string[];
-	tab: string;
-	reverse: boolean;
-};
-
-function sortMinters(params: SortMinters): MinterQuery[] {
-	const { minters, headers, tab, reverse } = params;
-
-	if (tab === headers[0]) {
-		minters.sort((a, b) => b.applyDate - a.applyDate);
-	} else if (tab === headers[1]) {
-		minters.sort((a, b) => a.minter.localeCompare(b.minter));
-	} else if (tab === headers[2]) {
-		minters.sort((a, b) => b.chainId - a.chainId);
-	} else if (tab === headers[3]) {
-		minters.sort((a, b) => a.applyMessage.localeCompare(b.applyMessage));
-	} else if (tab === headers[4]) {
-		minters.sort((a, b) => b.applyDate - a.applyDate);
-		minters.sort((a, b) => {
-			return minterState(b) - minterState(a);
-		});
-	}
-
-	return reverse ? minters.reverse() : minters;
 }

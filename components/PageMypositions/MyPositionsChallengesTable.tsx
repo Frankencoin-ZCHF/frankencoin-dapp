@@ -1,24 +1,71 @@
-import Table from "@components/Table";
-import TableHeader from "@components/Table/TableHead";
-import TableBody from "@components/Table/TableBody";
-import TableRowEmpty from "@components/Table/TableRowEmpty";
-import MyPositionsChallengesRow from "./MyPositionsChallengesRow";
 import { useConnection } from "wagmi";
 import { Address, formatUnits, zeroAddress } from "viem";
-import { normalizeAddress } from "../../utils/format";
-import { ChallengeQuery, PositionQuery } from "@frankencoin/api";
-import { challengeId, useChallenges, usePositionIndex } from "@data";
-import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
+import { ChallengeQuery, PositionQuery } from "@frankencoin/api";
+import { challengeId, useBids, useChallenges, usePositionIndex, usePrices } from "@data";
+import { ADDRESS } from "@frankencoin/zchf";
+import { mainnet } from "viem/chains";
+import { formatCurrency, normalizeAddress } from "../../utils/format";
+import { TxUrl } from "@utils";
+import AppButtonSecondary from "@components/AppButtonSecondary";
+import DataTable, { Column } from "@components/DataTable";
+import TokenAmountCell from "@components/Table/TokenAmountCell";
+import MyPositionsChallengesCancel from "./MyPositionsChallengesCancel";
+
+type ChallengeRow = { challenge: ChallengeQuery; position: PositionQuery };
+
+const size = (r: ChallengeRow) => parseFloat(formatUnits(BigInt(r.challenge.size), r.position.collateralDecimals));
+
+/** Ratio of two amounts of the same token (BigInt, so large sizes keep their precision). */
+const ratio = (part: bigint, whole: bigint) => Number(part) / Number(whole);
+
+// the challenge is over once its price has declined to zero or the decline phase has started
+function isOver(r: ChallengeRow) {
+	const start = Number(r.challenge.start) * 1000;
+	const duration = Number(r.challenge.duration) * 1000;
+	const timeToExpiration = start >= r.position.expiration * 1000 ? 0 : r.position.expiration * 1000 - start;
+	const declineStart = start + Math.min(timeToExpiration, duration);
+	return declineStart <= Date.now();
+}
+
+/** Sum of the bids of a challenge, of one bid type. */
+function BidsCell({ challenge, type, factor = 1 }: { challenge: ChallengeQuery; type: "Averted" | "Succeeded"; factor?: number }) {
+	const bids = useBids({ position: challenge.position, number: challenge.number });
+	const sum = bids.reduce((a, b) => (b.bidType == type ? a + parseFloat(formatUnits(BigInt(b.bid), 18)) * factor : a), 0);
+	return <>{formatCurrency(sum, 2, 2)} ZCHF</>;
+}
+
+const COLUMNS: Column<ChallengeRow>[] = [
+	{
+		header: "Size",
+		cell: (r) => (
+			<TokenAmountCell token={r.position.collateral} symbol={r.position.collateralSymbol}>
+				{formatCurrency(size(r), 2, 2)} {r.position.collateralSymbol}
+			</TokenAmountCell>
+		),
+		sort: (a, b) => size(a) - size(b),
+	},
+	{
+		header: "Averted",
+		cell: (r) =>
+			`${formatCurrency(
+				ratio(BigInt(r.challenge.filledSize) - BigInt(r.challenge.acquiredCollateral), BigInt(r.challenge.size)) * 100,
+				2,
+				2
+			)}%`,
+	},
+	{ header: "Proceeds", cell: (r) => <BidsCell challenge={r.challenge} type="Averted" /> },
+	{
+		header: "Succeeded",
+		cell: (r) => `${formatCurrency(ratio(BigInt(r.challenge.acquiredCollateral), BigInt(r.challenge.size)) * 100, 2, 2)}%`,
+	},
+	{ header: "Rewards", cell: (r) => <BidsCell challenge={r.challenge} type="Succeeded" factor={0.02} /> },
+];
 
 export default function MyPositionsChallengesTable() {
-	const headers: string[] = ["Size", "Averted", "Proceeds", "Succeeded", "Rewards"];
-	const [tab, setTab] = useState<string>(headers[0]);
-	const [reverse, setReverse] = useState<boolean>(false);
-	const [list, setList] = useState<ChallengeQuery[]>([]);
-
 	const challenges = useChallenges();
 	const { byAddress: positions } = usePositionIndex();
+	const prices = usePrices();
 
 	const router = useRouter();
 	const overwrite = router.query.address as Address;
@@ -26,75 +73,33 @@ export default function MyPositionsChallengesTable() {
 	const { address } = useConnection();
 	const account = overwrite || address || zeroAddress;
 
-	const matchingChallenges = challenges.filter((c) => normalizeAddress(c.challenger) === normalizeAddress(account));
-
-	const sorted: ChallengeQuery[] = sortChallenges({
-		challenges: [...matchingChallenges],
-		positions,
-		headers,
-		tab,
-		reverse,
-	});
-
-	useEffect(() => {
-		const idList = list.map((l) => l.position).join("_");
-		const idSorted = sorted.map((l) => l.position).join("_");
-		if (idList != idSorted) setList(sorted);
-	}, [list, sorted]);
-
-	const handleTabOnChange = function (e: string) {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			setReverse(false);
-			setTab(e);
-		}
-	};
-
-	return (
-		<Table>
-			<TableHeader headers={headers} tab={tab} reverse={reverse} tabOnChange={handleTabOnChange} actionCol />
-			<TableBody>
-				{list.length == 0 ? (
-					<TableRowEmpty>{"You do not have any challenges yet."}</TableRowEmpty>
-				) : (
-					list.map((c) => <MyPositionsChallengesRow headers={headers} tab={tab} key={challengeId(c)} challenge={c} />)
-				)}
-			</TableBody>
-		</Table>
-	);
-}
-
-type SortChallenges = {
-	challenges: ChallengeQuery[];
-	positions: Record<Address, PositionQuery>;
-	headers: string[];
-	tab: string;
-	reverse: boolean;
-};
-
-function sortChallenges(params: SortChallenges): ChallengeQuery[] {
-	const { challenges, positions, headers, tab, reverse } = params;
-
-	if (tab === headers[0]) {
-		// challenge size
-		challenges.sort((a, b) => {
-			const calc = function (c: ChallengeQuery) {
-				const pos: PositionQuery = positions[normalizeAddress(c.position)];
-				const size: number = parseFloat(formatUnits(BigInt(c.size), pos.collateralDecimals));
-				return size;
-			};
-			return calc(b) - calc(a);
-		});
-	} else if (tab === headers[1]) {
-		// FIXME: unchanged sorting, add feature if needed
-	} else if (tab === headers[2]) {
-		// FIXME: unchanged sorting, add feature if needed
-	} else if (tab === headers[3]) {
-		// FIXME: unchanged sorting, add feature if needed
-	} else if (tab === headers[4]) {
-		// FIXME: unchanged sorting, add feature if needed
+	// challenges of unknown positions or without prices are not shown (yet)
+	const zchfPrice = prices[normalizeAddress(ADDRESS[mainnet.id].frankencoin)]?.price?.usd;
+	const rows: ChallengeRow[] = [];
+	for (const challenge of challenges) {
+		if (normalizeAddress(challenge.challenger) !== normalizeAddress(account)) continue;
+		const position = positions[normalizeAddress(challenge.position)];
+		if (!position || !zchfPrice || !prices[normalizeAddress(position.collateral)]?.price?.usd) continue;
+		rows.push({ challenge, position });
 	}
 
-	return reverse ? challenges.reverse() : challenges;
+	return (
+		<DataTable
+			rows={rows}
+			columns={COLUMNS}
+			rowKey={(r) => challengeId(r.challenge)}
+			defaultSort="Size"
+			rawFirstCell={false}
+			empty="You do not have any challenges yet."
+			actions={(r) =>
+				isOver(r) ? (
+					<AppButtonSecondary className="h-10" onClick={() => window.open(TxUrl(r.challenge.txHash), "_blank")}>
+						View
+					</AppButtonSecondary>
+				) : (
+					<MyPositionsChallengesCancel challenge={r.challenge} hidden={false} />
+				)
+			}
+		/>
+	);
 }

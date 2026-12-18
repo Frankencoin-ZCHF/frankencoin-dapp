@@ -21,7 +21,7 @@ export function TelegramLinkStatus({ address }: Props) {
 	return (
 		<AppCard className="flex flex-col items-center gap-3 px-4 py-6">
 			<div className="text-sm text-text-secondary">{label}</div>
-			<div className="bg-white p-4 rounded-xl">
+			<div className="bg-white p-4 rounded-lg">
 				<QRCode value={url} size={180} />
 			</div>
 			<AppLink label={labelUrl} href={url} external copy copyValue={url} />

@@ -3,21 +3,40 @@ import Table from "@components/Table";
 import TableBody from "@components/Table/TableBody";
 import TableHeadSearchable from "@components/Table/TableHeadSearchable";
 import TableRowEmpty from "@components/Table/TableRowEmpty";
+import { Column, useTableSort } from "@components/DataTable";
 import AmplifierOverviewRow from "./AmplifierOverviewRow";
-import { useAmplifierOverviews } from "../../hooks/useAmplifier";
+import { AmplifierOverview, useAmplifierOverviews } from "../../hooks/useAmplifier";
 import {
 	AMPLIFIER_CHAIN_OPTIONS,
 	AMPLIFIER_STATES,
 	KNOWN_AMPLIFIERS,
+	KnownAmplifier,
 	amplifierState,
 	getAmplifierChain,
 } from "../../utils/amplifierConstants";
 import { isDateExpired } from "@utils";
 
+type Entry = {
+	amplifier: KnownAmplifier;
+	overview: AmplifierOverview;
+	pair: string;
+	chain: string;
+	state: string;
+};
+
+const descending = (a: bigint, b: bigint) => (b > a ? 1 : b < a ? -1 : 0);
+
+// useTableSort compares (b, a) to sort descending first, so these mirror the old order: Pool and Chain a-z, Expiration soonest first, amounts largest first.
+const COLUMNS: Pick<Column<Entry>, "header" | "sort">[] = [
+	{ header: "Pool", sort: (a, b) => b.pair.localeCompare(a.pair) },
+	{ header: "Chain", sort: (a, b) => b.chain.localeCompare(a.chain) },
+	{ header: "Expiration", sort: (a, b) => descending(a.overview.expiration, b.overview.expiration) },
+	{ header: "Borrowed", sort: (a, b) => descending(b.overview.totalBorrowed, a.overview.totalBorrowed) },
+	{ header: "Limit", sort: (a, b) => descending(b.overview.limit, a.overview.limit) },
+];
+const HEADERS = COLUMNS.map((c) => c.header);
+
 export default function AmplifierOverviewTable() {
-	const headers = ["Pool", "Chain", "Expiration", "Borrowed", "Limit"];
-	const [tab, setTab] = useState<string>(headers[3]);
-	const [reverse, setReverse] = useState<boolean>(false);
 	const [searchQuery, setSearchQuery] = useState<string>("");
 	const [activeChains, setActiveChains] = useState<string[]>([]);
 	const [activeStates, setActiveStates] = useState<string[]>([]);
@@ -30,7 +49,7 @@ export default function AmplifierOverviewTable() {
 		return !(expired && overview.totalBorrowed === 0n);
 	});
 
-	const entries = rows.map((row) => ({
+	const entries: Entry[] = rows.map((row) => ({
 		...row,
 		pair: `${row.overview.zchfSymbol} / ${row.overview.usdSymbol}`,
 		chain: getAmplifierChain(row.amplifier.chainId).name,
@@ -44,32 +63,15 @@ export default function AmplifierOverviewTable() {
 		return !query || [pair, chain, amplifier.address].some((v) => v.toLowerCase().includes(query));
 	});
 
-	const descending = (a: bigint, b: bigint) => (b > a ? 1 : b < a ? -1 : 0);
-	list.sort((a, b) => {
-		if (tab === headers[0]) return a.pair.localeCompare(b.pair);
-		if (tab === headers[1]) return a.chain.localeCompare(b.chain);
-		if (tab === headers[2]) return descending(b.overview.expiration, a.overview.expiration); // soonest first
-		if (tab === headers[3]) return descending(a.overview.totalBorrowed, b.overview.totalBorrowed);
-		return descending(a.overview.limit, b.overview.limit);
-	});
-	if (reverse) list.reverse();
-
-	const handleTabOnChange = (e: string) => {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			setReverse(false);
-			setTab(e);
-		}
-	};
+	const { sorted, tab, reverse, onSort } = useTableSort(list, COLUMNS, "Borrowed");
 
 	return (
 		<Table>
 			<TableHeadSearchable
-				headers={headers}
+				headers={HEADERS}
 				tab={tab}
 				reverse={reverse}
-				tabOnChange={handleTabOnChange}
+				tabOnChange={onSort}
 				actionCol
 				searchPlaceholder="Search by pair, chain or address"
 				searchValue={searchQuery}
@@ -87,15 +89,15 @@ export default function AmplifierOverviewTable() {
 				onCustomCategoriesChange={setActiveStates}
 			/>
 			<TableBody>
-				{list.length == 0 ? (
+				{sorted.length == 0 ? (
 					<TableRowEmpty>
 						{rows.length > 0 ? "No amplifiers match your search." : "There are no active amplifiers."}
 					</TableRowEmpty>
 				) : (
-					list.map(({ amplifier, overview }) => (
+					sorted.map(({ amplifier, overview }) => (
 						<AmplifierOverviewRow
 							key={`${amplifier.chainId}-${amplifier.address}`}
-							headers={headers}
+							headers={HEADERS}
 							tab={tab}
 							amplifier={amplifier}
 							overview={overview}

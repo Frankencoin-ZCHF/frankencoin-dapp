@@ -1,11 +1,9 @@
-import TableHeader from "../Table/TableHead";
-import TableBody from "../Table/TableBody";
-import Table from "../Table";
-import TableRowEmpty from "../Table/TableRowEmpty";
-import { useEffect, useState } from "react";
+import { formatUnits } from "viem";
 import { SavingsActivityQuery } from "@frankencoin/api";
-import ReportsSavingsYearlyRow from "./ReportsSavingsYearlyRow";
 import { ChainId, SupportedChainIds } from "@frankencoin/zchf";
+import DataTable, { Column } from "@components/DataTable";
+import { formatCurrency } from "@utils";
+import { compareBigInt } from "../../utils/compare";
 
 export type AccountYearly = { year: number; collected: bigint; balance: bigint };
 
@@ -13,12 +11,21 @@ interface Props {
 	activity: SavingsActivityQuery[];
 }
 
-export default function ReportsYearlyTable({ activity }: Props) {
-	const headers: string[] = ["Year", "Interest Collected", "Year End Balance"];
-	const [tab, setTab] = useState<string>(headers[0]);
-	const [reverse, setReverse] = useState<boolean>(false);
-	const [list, setList] = useState<AccountYearly[]>([]);
+const COLUMNS: Column<AccountYearly>[] = [
+	{ header: "Year", cell: (r) => (r.year == new Date().getFullYear() ? "Current" : r.year), sort: (a, b) => a.year - b.year },
+	{
+		header: "Interest Collected",
+		cell: (r) => `${formatCurrency(formatUnits(r.collected, 18))} ZCHF`,
+		sort: (a, b) => compareBigInt(a.collected, b.collected),
+	},
+	{
+		header: "Year End Balance",
+		cell: (r) => `${formatCurrency(formatUnits(r.balance, 18))} ZCHF`,
+		sort: (a, b) => compareBigInt(a.balance, b.balance),
+	},
+];
 
+export default function ReportsYearlyTable({ activity }: Props) {
 	const accountYears: string[] = activity
 		.map((i) => new Date(i.created * 1000).getFullYear().toString())
 		.reduce<string[]>((a, b) => {
@@ -52,60 +59,5 @@ export default function ReportsYearlyTable({ activity }: Props) {
 		});
 	}
 
-	const sorted: AccountYearly[] = sortFunction({ list: accountYearly, headers, tab, reverse });
-
-	useEffect(() => {
-		const idList = list.map((l) => `${l.year}_${l.balance}`).join("_");
-		const idSorted = sorted.map((l) => `${l.year}_${l.balance}`).join("_");
-		if (idList != idSorted) setList(sorted);
-	}, [list, sorted]);
-
-	const handleTabOnChange = function (e: string) {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			setReverse(false);
-			setTab(e);
-		}
-	};
-
-	return (
-		<Table>
-			<TableHeader headers={headers} tab={tab} reverse={reverse} tabOnChange={handleTabOnChange} />
-			<TableBody>
-				{list.length == 0 ? (
-					<TableRowEmpty>{"No savings found"}</TableRowEmpty>
-				) : (
-					list.map((r, idx) => (
-						<ReportsSavingsYearlyRow headers={headers} tab={tab} key={`ReportsSavingsYearlyRow_${idx}_${r.year}`} item={r} />
-					))
-				)}
-			</TableBody>
-		</Table>
-	);
-}
-
-type SortFunctionParams = {
-	list: AccountYearly[];
-	headers: string[];
-	tab: string;
-	reverse: boolean;
-};
-
-function sortFunction(params: SortFunctionParams): AccountYearly[] {
-	const { list, headers, tab, reverse } = params;
-	let sortingList = [...list]; // make it writeable
-
-	if (tab === headers[0]) {
-		// Year
-		sortingList.sort((a, b) => b.year - a.year);
-	} else if (tab === headers[1]) {
-		// Collected
-		sortingList.sort((a, b) => parseInt(b.collected.toString()) - parseInt(a.collected.toString()));
-	} else if (tab === headers[2]) {
-		// Balance
-		sortingList.sort((a, b) => parseInt(b.balance.toString()) - parseInt(a.balance.toString()));
-	}
-
-	return reverse ? sortingList.reverse() : sortingList;
+	return <DataTable rows={accountYearly} columns={COLUMNS} rowKey={(r) => String(r.year)} defaultSort="Year" empty="No savings found" />;
 }

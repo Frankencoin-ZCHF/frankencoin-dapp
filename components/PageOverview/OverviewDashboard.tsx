@@ -72,7 +72,7 @@ function Action({ href, label, event }: { href: string; label: string; event: st
 		<Link
 			href={href}
 			onClick={() => track(event)}
-			className="rounded-lg bg-button-default px-4 py-2 text-sm font-semibold text-white hover:bg-button-hover"
+			className="rounded-lg bg-button-default px-4 py-2 text-sm font-semibold text-white hover:bg-button-hover transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-card-input-focus"
 		>
 			{label}
 		</Link>
@@ -383,7 +383,7 @@ export default function OverviewDashboard() {
 										setFcsView(v);
 										track("overview_fcs_view", { view: v });
 									}}
-									className={`rounded-md px-3 py-1.5 ${
+									className={`rounded-lg px-3 py-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-card-input-focus ${
 										fcsView == v
 											? "bg-card-body-primary text-text-active shadow-sm"
 											: "text-text-secondary hover:text-text-primary"

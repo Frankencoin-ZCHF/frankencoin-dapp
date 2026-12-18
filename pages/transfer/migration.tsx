@@ -5,6 +5,7 @@ import { isAddress } from "viem";
 import { useConnection } from "wagmi";
 import { normalizeAddress } from "@utils";
 import AppTitle from "@components/AppTitle";
+import Notice from "@components/Notice";
 import AppHeroSteps from "@components/AppHeroSteps";
 import MigrationTokenSwapCard from "@components/PageMigration/MigrationTokenSwapCard";
 import MigrationBridgeCard from "@components/PageMigration/MigrationBridgeCard";
@@ -35,10 +36,10 @@ export default function MigrationPage() {
 			</AppTitle>
 
 			{isViewingOtherAddress && (
-				<div className="mt-4 p-3 rounded-lg bg-card-body-primary text-sm text-text-secondary text-center">
+				<Notice className="mt-4">
 					Viewing {queryAddress} — connect this wallet to take action. Remove the <code>address</code> query parameter to view
 					your own wallet.
-				</div>
+				</Notice>
 			)}
 
 			<AppHeroSteps

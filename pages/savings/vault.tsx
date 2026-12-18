@@ -7,6 +7,7 @@ import { mainnet } from "viem/chains";
 import { ADDRESS } from "@frankencoin/zchf";
 import { formatCurrency, normalizeAddress } from "@utils";
 import AppTitle from "@components/AppTitle";
+import Notice from "@components/Notice";
 import AppHeroSteps from "@components/AppHeroSteps";
 import AppLink from "@components/AppLink";
 import VaultInteractionCard from "@components/PageVault/VaultInteractionCard";
@@ -44,10 +45,10 @@ export default function VaultPage() {
 			</AppTitle>
 
 			{isViewingOtherAddress && (
-				<div className="mt-4 p-3 rounded-lg bg-card-body-primary text-sm text-text-secondary text-center">
+				<Notice className="mt-4">
 					Viewing {queryAddress} — connect this wallet to take action. Remove the <code>address</code> query parameter to view
 					your own wallet.
-				</div>
+				</Notice>
 			)}
 
 			<AppHeroSteps

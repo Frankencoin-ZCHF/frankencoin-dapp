@@ -1,4 +1,5 @@
 import AppCard from "@components/AppCard";
+import Notice from "@components/Notice";
 import { useLeadrateModule, useLeadrateRates } from "@data";
 import { ADDRESS } from "@frankencoin/zchf";
 import dynamic from "next/dynamic";
@@ -24,7 +25,7 @@ export default function GovernanceLeadrateCurrent() {
 	if (!rateMint || !rateSave || ratesMint.length === 0 || ratesSave.length === 0) {
 		return (
 			<AppCard>
-				<div className="flex justify-center text-text-warning">Rate data is currently unavailable.</div>
+				<Notice tone="warning">Rate data is currently unavailable.</Notice>
 			</AppCard>
 		);
 	}
@@ -110,7 +111,7 @@ export default function GovernanceLeadrateCurrent() {
 					/>
 
 					{matchingRatesMint.length === 0 || matchingRatesSave.length === 0 ? (
-						<div className="flex justify-center text-text-warning">No data available for selected timeframe.</div>
+						<Notice tone="warning">No data available for selected timeframe.</Notice>
 					) : null}
 				</div>
 			</AppCard>

@@ -1,3 +1,5 @@
+import AppButtonSecondary from "@components/AppButtonSecondary";
+import Notice from "@components/Notice";
 import { useRouter } from "next/router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatUnits, maxUint256, erc20Abi, Address, parseEther, parseUnits } from "viem";
@@ -512,18 +514,23 @@ export default function PositionAdjust() {
 						/>
 
 						{liveError && !isLive && (
-							<div className="rounded-lg bg-amber-500/20 text-amber-400 text-sm px-3 py-2 mb-2">
+							<Notice tone="warning" className="mb-2">
 								Could not read the live on-chain state of this position. The values shown come from the indexer and may be
 								outdated.
-							</div>
+							</Notice>
 						)}
 						{hasDrift && isDirty && (
-							<div className="rounded-lg bg-amber-500/20 text-amber-400 text-sm px-3 py-2 mb-2 flex items-center gap-3">
-								<span className="flex-1">The position changed on-chain since you started editing.</span>
-								<button className="underline" onClick={() => currentSnapshot && seedForm(currentSnapshot)}>
-									Reload values
-								</button>
-							</div>
+							<Notice
+								tone="warning"
+								className="mb-2"
+								action={
+									<button className="underline" onClick={() => currentSnapshot && seedForm(currentSnapshot)}>
+										Reload values
+									</button>
+								}
+							>
+								The position changed on-chain since you started editing.
+							</Notice>
 						)}
 
 						<GuardSupportedChain chain={mainnet}>
@@ -628,22 +635,24 @@ export default function PositionAdjust() {
 						</AppCard>
 						{!position.closed && !position.denied && (
 							<div className="flex justify-end gap-2">
-								<button
+								<AppButtonSecondary
+									size="small"
+									width="w-auto"
+									className="inline-flex items-center"
 									onClick={handleGoogleCalendar}
-									className="inline-flex items-center px-3 py-1.5 text-sm font-medium text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 hover:text-slate-700 transition-colors"
-									title="Add expiration reminder to Google Calendar"
 								>
 									<FontAwesomeIcon icon={faCalendarPlus} className="mr-2" />
 									Add to Google Calendar
-								</button>
-								<button
+								</AppButtonSecondary>
+								<AppButtonSecondary
+									size="small"
+									width="w-auto"
+									className="inline-flex items-center"
 									onClick={handleDownloadCalendar}
-									className="inline-flex items-center px-3 py-1.5 text-sm font-medium text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 hover:text-slate-700 transition-colors"
-									title="Download expiration alert calendar for this position"
 								>
 									<FontAwesomeIcon icon={faCalendarDays} className="mr-2" />
 									Download Calendar
-								</button>
+								</AppButtonSecondary>
 							</div>
 						)}
 					</div>

@@ -42,7 +42,9 @@ function MoreDropdown({ items }: { items: typeof MORE_ITEMS }) {
 		<div ref={ref} className="relative">
 			<button
 				onClick={() => setOpen((v) => !v)}
-				className={`flex items-center gap-1 md:btn md:btn-nav md:py-2 font-medium hover:bg-menu-hover hover:text-menu-text rounded-lg px-3 ${
+				aria-expanded={open}
+				aria-haspopup="menu"
+				className={`flex items-center gap-1 md:btn md:btn-nav md:py-2 font-medium hover:bg-menu-hover hover:text-menu-text rounded-lg px-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-card-input-focus ${
 					isActive ? "text-menu-textactive bg-menu-active font-semibold" : "text-menu-text"
 				}`}
 			>
@@ -138,7 +140,11 @@ export default function Navbar() {
 						<div className="hidden md:flex">
 							<WalletConnect />
 						</div>
-						<button onClick={() => setIsNavBarOpen(true)} className="md:hidden p-2 cursor-pointer flex items-center">
+						<button
+							aria-label="Open menu"
+							onClick={() => setIsNavBarOpen(true)}
+							className="md:hidden p-2 cursor-pointer flex items-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-card-input-focus"
+						>
 							<svg
 								xmlns="http://www.w3.org/2000/svg"
 								fill="none"
@@ -171,7 +177,11 @@ export default function Navbar() {
 				}`}
 			>
 				<div className="min-h-full w-full bg-menu-back backdrop-blur px-[16px] pt-[20px] relative">
-					<button className="absolute top-0 right-0 p-6" onClick={() => setIsNavBarOpen(false)}>
+					<button
+						aria-label="Close menu"
+						className="absolute top-0 right-0 p-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-card-input-focus rounded-lg"
+						onClick={() => setIsNavBarOpen(false)}
+					>
 						<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" className="w-8 h-8">
 							<path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
 						</svg>

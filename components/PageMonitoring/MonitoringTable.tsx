@@ -7,18 +7,19 @@ import { usePositionIndex, usePrices } from "@data";
 import { useChallengesByPosition, zchfOf } from "../../data/auction";
 import { Address, erc20Abi, formatUnits, zeroAddress } from "viem";
 import MonitoringRow from "./MonitoringRow";
-import { useEffect, useMemo, useState } from "react";
+import { useTableSort } from "@components/DataTable";
+import { useMemo, useState } from "react";
 import { useConnection, useReadContracts } from "wagmi";
 import { ALL_CATEGORIES, CollateralCategory, collateralMatchesCategories, normalizeAddress } from "@utils";
 
 const FILTER_OPTIONS: FilterOption[] = ALL_CATEGORIES.map((c) => ({ label: c, value: c }));
+const HEADERS: string[] = ["Collateral", "Price", "Health", "Challenged", "Expiration"];
+
+type SortColumn = { header: string; sort: (a: PositionQuery, b: PositionQuery) => number };
+
 const STATE_CATEGORIES = ["At Risk", "Challenged", "Healthy"];
 
 export default function MonitoringTable() {
-	const headers: string[] = ["Collateral", "Price", "Health", "Challenged", "Expiration"];
-	const [tab, setTab] = useState<string>(headers[2]);
-	const [reverse, setReverse] = useState<boolean>(true);
-	const [list, setList] = useState<PositionQuery[]>([]);
 	const [searchQuery, setSearchQuery] = useState<string>("");
 	const [activeCategories, setActiveCategories] = useState<string[]>([]);
 	const [activeCustomCategories, setActiveCustomCategories] = useState<string[]>([]);
@@ -30,12 +31,10 @@ export default function MonitoringTable() {
 	const challenges = useChallengesByPosition();
 	const coingecko = usePrices();
 
-	const sorted: PositionQuery[] = sortPositions(openPositions, coingecko, challenges, headers, tab, reverse);
-
 	const uniqueCollaterals = useMemo(
-		() => [...new Set(sorted.map((p) => normalizeAddress(p.collateral)))],
+		() => [...new Set(openPositions.map((p) => normalizeAddress(p.collateral)))],
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[sorted.map((p) => p.collateral).join(",")]
+		[openPositions.map((p) => p.collateral).join(",")]
 	);
 
 	const { data: balanceResults } = useReadContracts({
@@ -57,7 +56,7 @@ export default function MonitoringTable() {
 	}, [uniqueCollaterals, balanceResults]);
 
 	const filteredList = useMemo(() => {
-		return sorted.filter((pos) => {
+		return openPositions.filter((pos) => {
 			if (searchQuery) {
 				const q = searchQuery.toLowerCase();
 				if (!pos.collateralName.toLowerCase().includes(q) && !pos.collateralSymbol.toLowerCase().includes(q)) return false;
@@ -88,33 +87,34 @@ export default function MonitoringTable() {
 			}
 			return true;
 		});
-	}, [sorted, searchQuery, activeCategories, activeCustomCategories, inMyWallet, walletAddress, walletBalanceMap, coingecko, challenges]);
+	}, [
+		openPositions,
+		searchQuery,
+		activeCategories,
+		activeCustomCategories,
+		inMyWallet,
+		walletAddress,
+		walletBalanceMap,
+		coingecko,
+		challenges,
+	]);
 
-	useEffect(() => {
-		const idList = list.map((l) => l.position).join("_");
-		const idFiltered = filteredList.map((l) => l.position).join("_");
-		if (idList != idFiltered) setList(filteredList);
-	}, [list, filteredList]);
-
-	const handleTabOnChange = function (e: string) {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			if (e === headers[1]) setReverse(true);
-			else if (e === headers[2]) setReverse(true);
-			else setReverse(false);
-
-			setTab(e);
-		}
-	};
+	const columns: SortColumn[] = [
+		{ header: "Collateral", sort: (a, b) => collateralValue(a, coingecko) - collateralValue(b, coingecko) },
+		{ header: "Price", sort: (a, b) => liquidationPrice(a) - liquidationPrice(b) },
+		{ header: "Health", sort: (a, b) => health(a, coingecko) - health(b, coingecko) },
+		{ header: "Challenged", sort: (a, b) => challengedRatio(a, challenges) - challengedRatio(b, challenges) },
+		{ header: "Expiration", sort: (a, b) => a.expiration - b.expiration },
+	];
+	const { sorted: list, tab, reverse, onSort } = useTableSort(filteredList, columns, "Health", true);
 
 	return (
 		<Table>
 			<TableHeadSearchable
-				headers={headers}
+				headers={HEADERS}
 				tab={tab}
 				reverse={reverse}
-				tabOnChange={handleTabOnChange}
+				tabOnChange={onSort}
 				actionCol
 				searchPlaceholder="Search Positions"
 				searchValue={searchQuery}
@@ -133,74 +133,38 @@ export default function MonitoringTable() {
 				{list.length == 0 ? (
 					<TableRowEmpty>{"There are no active positions."}</TableRowEmpty>
 				) : (
-					list.map((pos) => <MonitoringRow headers={headers} tab={tab} position={pos} key={pos.position} />)
+					list.map((pos) => <MonitoringRow headers={HEADERS} tab={tab} position={pos} key={pos.position} />)
 				)}
 			</TableBody>
 		</Table>
 	);
 }
 
-function sortPositions(
-	list: PositionQuery[],
-	prices: Record<Address, PriceQuery>,
-	challenges: Record<Address, ChallengeQuery[]>,
-	headers: string[],
-	tab: string,
-	reverse: boolean
-): PositionQuery[] {
-	let sortingList = [...list]; // make it writeable
+function collateralValue(p: PositionQuery, prices: Record<Address, PriceQuery>): number {
+	const size: number = parseFloat(formatUnits(BigInt(p.collateralBalance), p.collateralDecimals));
+	const price: number = prices[normalizeAddress(p.collateral)]?.price?.chf ?? 0;
+	return size * price;
+}
 
-	if (tab === headers[0]) {
-		// sort for Collateral Value
-		sortingList.sort((a, b) => {
-			const calc = function (p: PositionQuery) {
-				const size: number = parseFloat(formatUnits(BigInt(p.collateralBalance), p.collateralDecimals));
-				const price: number = prices[normalizeAddress(p.collateral)]?.price?.chf ?? 0;
-				return size * price;
-			};
-			return calc(b) - calc(a);
-		});
-	} else if (tab === headers[1]) {
-		// sort for price
-		sortingList.sort((a, b) => {
-			const calc = function (p: PositionQuery) {
-				const liqPrice: number = parseFloat(formatUnits(BigInt(p.price), 36 - p.collateralDecimals));
-				return liqPrice;
-			};
-			return calc(b) - calc(a);
-		});
-	} else if (tab === headers[2]) {
-		// sort for coll.
-		sortingList.sort((a, b) => {
-			const calc = function (p: PositionQuery) {
-				const liqPrice: number = parseFloat(formatUnits(BigInt(p.price), 36 - p.collateralDecimals));
-				const price: number = prices[normalizeAddress(p.collateral)]?.price?.chf ?? 0;
-				return liqPrice > 0 ? price / liqPrice : 0;
-			};
-			return calc(b) - calc(a);
-		});
-	} else if (tab === headers[3]) {
-		// sort for Challenged
-		sortingList.sort((a, b) => {
-			const calc = function (p: PositionQuery) {
-				const size: number = parseFloat(formatUnits(BigInt(p.collateralBalance), p.collateralDecimals));
-				const cp: ChallengeQuery[] = challenges[normalizeAddress(p.position)] || [];
-				const ca: ChallengeQuery[] = cp.filter((c) => c.status === "Active");
-				const cs: number = ca.reduce<number>((n: number, c: ChallengeQuery): number => {
-					const _size: number = parseFloat(formatUnits(BigInt(c.size.toString()), p.collateralDecimals));
-					const _filled: number = parseFloat(formatUnits(BigInt(c.filledSize.toString()), p.collateralDecimals));
-					return n + _size - _filled;
-				}, 0);
-				return size > 0 ? cs / size : 0;
-			};
-			return calc(b) - calc(a);
-		});
-	} else if (tab === headers[4]) {
-		// sorft for Expiration
-		sortingList.sort((a, b) => {
-			return b.expiration - a.expiration;
-		});
-	}
+function liquidationPrice(p: PositionQuery): number {
+	return parseFloat(formatUnits(BigInt(p.price), 36 - p.collateralDecimals));
+}
 
-	return reverse ? sortingList.reverse() : sortingList;
+// market price relative to the liquidation price
+function health(p: PositionQuery, prices: Record<Address, PriceQuery>): number {
+	const liqPrice = liquidationPrice(p);
+	const price: number = prices[normalizeAddress(p.collateral)]?.price?.chf ?? 0;
+	return liqPrice > 0 ? price / liqPrice : 0;
+}
+
+// share of the collateral that is in active challenges
+function challengedRatio(p: PositionQuery, challenges: Record<Address, ChallengeQuery[]>): number {
+	const size: number = parseFloat(formatUnits(BigInt(p.collateralBalance), p.collateralDecimals));
+	const active = (challenges[normalizeAddress(p.position)] || []).filter((c) => c.status === "Active");
+	const challenged = active.reduce<number>((n, c) => {
+		const _size: number = parseFloat(formatUnits(BigInt(c.size.toString()), p.collateralDecimals));
+		const _filled: number = parseFloat(formatUnits(BigInt(c.filledSize.toString()), p.collateralDecimals));
+		return n + _size - _filled;
+	}, 0);
+	return size > 0 ? challenged / size : 0;
 }

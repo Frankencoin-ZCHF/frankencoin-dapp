@@ -1,17 +1,63 @@
-import LogsRow from "./LogsRow";
-import TableHeader from "../Table/TableHead";
-import TableBody from "../Table/TableBody";
-import Table from "../Table";
-import TableRowEmpty from "../Table/TableRowEmpty";
 import { useEffect, useMemo, useState } from "react";
+import { formatUnits } from "viem";
+import { useRouter } from "next/router";
+import { AnalyticsDailyLog, AnalyticsProfitLossLog } from "@frankencoin/api";
 import { useDailyLog } from "@data";
 import { useLatestProfitLoss } from "../../data/logs";
-import { useRouter } from "next/router";
+import { formatCurrency } from "../../utils/format";
 import { TabInput } from "@components/Input/TabInput";
+import DataTable, { Column } from "@components/DataTable";
+
+type LogRow = {
+	log: AnalyticsProfitLossLog;
+	/** totals of the day the entry was logged (the log itself carries none) */
+	daily?: AnalyticsDailyLog;
+};
+
+const big = (value?: string | number | bigint) => BigInt(value ?? 0);
+
+const COLUMNS: Column<LogRow>[] = [
+	{
+		header: "Date",
+		cell: (r) => {
+			const dateArr = new Date(r.log.created * 1000).toLocaleString().split(", ");
+			return dateArr[0] + " " + dateArr[1];
+		},
+		sort: (a, b) => a.log.created - b.log.created,
+	},
+	{
+		header: "Tx Kind",
+		cell: (r) => {
+			const kindArr = r.log.kind.split(":");
+			return (
+				<div>
+					<div>{kindArr[0]}</div>
+					<div>{kindArr[1]}</div>
+				</div>
+			);
+		},
+		sort: (a, b) => a.log.kind.localeCompare(b.log.kind),
+	},
+	{
+		header: "Tx Amount",
+		cell: (r) => formatCurrency(formatUnits(BigInt(r.log.amount), 18)),
+		sort: (a, b) => Number(big(a.log.amount) - big(b.log.amount)),
+	},
+	{ header: "Equity", cell: (r) => `${formatCurrency(formatUnits(big(r.daily?.totalEquity), 18 + 6))}M` },
+	{ header: "Savings", cell: (r) => `${formatCurrency(formatUnits(big(r.daily?.totalSavings), 18 + 6))}M` },
+	{ header: "FPS Price", cell: (r) => formatCurrency(formatUnits(big(r.daily?.fpsPrice), 18)) },
+	{ header: "FPS Supply", cell: (r) => `${formatCurrency(formatUnits(big(r.daily?.fpsTotalSupply), 18 + 3))}k` },
+	{ header: "Earnings 365days", cell: (r) => `${formatCurrency(formatUnits(big(r.daily?.realizedNetEarnings), 18 + 6))}M` },
+	{ header: "Earn. FPS (accum.)", cell: (r) => formatCurrency(formatUnits(big(r.daily?.earningsPerFPS), 18)) },
+];
 
 export default function LogsTable() {
 	const logs = useLatestProfitLoss(200);
 	const dailyLog = useDailyLog();
+	const [filterKind, setFilterKind] = useState("");
+	const router = useRouter();
+
+	const queryKind = router.query.kind?.toString();
 
 	// the daily log is ascending, an entry belongs to the last day that started before it
 	const dailyOf = useMemo(() => {
@@ -24,24 +70,6 @@ export default function LogsTable() {
 			return found;
 		};
 	}, [dailyLog]);
-	const [filterKind, setFilterKind] = useState("");
-	const router = useRouter();
-
-	const queryKind = router.query.kind?.toString();
-
-	const headers: string[] = [
-		"Date",
-		"Tx Kind",
-		"Tx Amount",
-		"Equity",
-		"Savings",
-		"FPS Price",
-		"FPS Supply",
-		"Earnings 365days",
-		"Earn. FPS (accum.)",
-	];
-	const [tab, setTab] = useState<string>(headers[0]);
-	const [reverse, setReverse] = useState<boolean>(false);
 
 	const keysByKind = logs
 		.map((i) => i.kind.split(":")[0])
@@ -49,11 +77,6 @@ export default function LogsTable() {
 			if (a.includes(b)) return a;
 			else return [...a, b];
 		}, []);
-
-	const filteredByKind = logs.filter((i) => {
-		if (filterKind == "All") return true;
-		return i.kind.split(":")[0].toLowerCase() == filterKind.toLowerCase();
-	});
 
 	useEffect(() => {
 		if (filterKind.length > 0) return;
@@ -65,39 +88,21 @@ export default function LogsTable() {
 		setFilterKind(queryKind);
 	}, [queryKind, filterKind]);
 
-	const handleTabOnChange = function (e: string) {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			setReverse(false);
-			setTab(e);
-		}
-	};
+	const rows: LogRow[] = logs
+		.filter((i) => filterKind == "All" || i.kind.split(":")[0].toLowerCase() == filterKind.toLowerCase())
+		.map((log) => ({ log, daily: dailyOf(log.created) }));
 
 	return (
 		<>
 			<TabInput tabs={["All", ...keysByKind]} tab={filterKind} setTab={setFilterKind} />
-
-			<Table>
-				<TableHeader headers={headers} tab={tab} reverse={reverse} tabOnChange={handleTabOnChange} />
-				<TableBody>
-					<div className="text-text-active">
-						{filteredByKind.length == 0 ? (
-							<TableRowEmpty>{"There are no logs yet."}</TableRowEmpty>
-						) : (
-							filteredByKind.map((l, idx) => (
-								<LogsRow
-									headers={headers}
-									tab={tab}
-									log={l}
-									daily={dailyOf(l.created)}
-									key={`${l.chainId}-${l.count}-${l.amount}-logs_row_${idx}`}
-								/>
-							))
-						)}
-					</div>
-				</TableBody>
-			</Table>
+			<DataTable
+				rows={rows}
+				columns={COLUMNS}
+				rowKey={(r) => `${r.log.chainId}-${r.log.count}-${r.log.amount}-${r.log.created}`}
+				defaultSort="Date"
+				rawFirstCell={false}
+				empty="There are no logs yet."
+			/>
 		</>
 	);
 }

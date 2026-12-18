@@ -1,4 +1,5 @@
 import AppCard from "@components/AppCard";
+import Notice from "@components/Notice";
 import AppLink from "@components/AppLink";
 import AppDialog from "@components/AppDialog";
 import AppToggle from "@components/AppToggle";
@@ -263,13 +264,13 @@ export default function SavingsInteractionCard({
 			</AppDialog>
 
 			{!isWithdraw && !onbehalfToggle && !reinvest && newReferrer ? (
-				<div className="text-text-secondary text-sm mt-4">
+				<Notice className="mt-4">
 					<span className="font-semibold">Notice: </span>
 					You are about to set the referrer{" "}
 					<AppLink className="" label={shortenAddress(newReferrer)} href={ContractUrl(newReferrer, chain)} external={true} /> who
 					will receive <span className="font-semibold">{Number(newReferralFeePPM) / 10_000}%</span> of your earned interest on{" "}
 					{chain.name}.
-				</div>
+				</Notice>
 			) : null}
 		</AppCard>
 	);

@@ -42,7 +42,7 @@ export default function GovernanceTelegramBot() {
 
 				{/* QR code */}
 				<div className="flex flex-shrink-0 flex-col items-center gap-3">
-					<button onClick={openBot} className="rounded-xl bg-white p-4" aria-label="Open Notification Bot in Telegram">
+					<button onClick={openBot} className="rounded-lg bg-white p-4" aria-label="Open Notification Bot in Telegram">
 						<Image
 							className="cursor-pointer"
 							src="/assets/telegram-qr-2.png"

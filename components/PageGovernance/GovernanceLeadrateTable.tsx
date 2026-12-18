@@ -2,54 +2,45 @@ import TableHeader from "../Table/TableHead";
 import TableBody from "../Table/TableBody";
 import Table from "../Table";
 import TableRowEmpty from "../Table/TableRowEmpty";
-import { useEffect, useState } from "react";
+import { useTableSort } from "@components/DataTable";
 import { useLeadrateModules } from "@data";
 import GovernanceLeadrateRow, { LeadrateProposedOpen, toOpenProposal } from "./GovernanceLeadrateRow";
 import { mainnet } from "viem/chains";
 
-export default function GovernanceLeadrateTable() {
-	const headers: string[] = ["Date", "Proposer", "Module", "Proposed Rate", "State"];
-	const [tab, setTab] = useState<string>(headers[4]);
-	const [reverse, setReverse] = useState<boolean>(false);
-	const [list, setList] = useState<LeadrateProposedOpen[]>([]);
+const HEADERS: string[] = ["Date", "Proposer", "Module", "Proposed Rate", "State"];
 
+// Ready proposals (veto period over) rank above those with time left
+const isReady = (l: LeadrateProposedOpen): number => (l.nextChange * 1000 - Date.now() > 0 ? 0 : 1);
+
+// compare(a, b) is "ascending", the table starts with the descending order
+const COLUMNS = [
+	{ header: HEADERS[0], sort: (a: LeadrateProposedOpen, b: LeadrateProposedOpen) => a.details.created - b.details.created },
+	{
+		header: HEADERS[1],
+		sort: (a: LeadrateProposedOpen, b: LeadrateProposedOpen) => b.details.proposer.localeCompare(a.details.proposer),
+	},
+	{ header: HEADERS[2] },
+	{ header: HEADERS[3], sort: (a: LeadrateProposedOpen, b: LeadrateProposedOpen) => a.nextRate - b.nextRate },
+	{ header: HEADERS[4], sort: (a: LeadrateProposedOpen, b: LeadrateProposedOpen) => isReady(a) - isReady(b) },
+];
+
+export default function GovernanceLeadrateTable() {
 	const modules = useLeadrateModules();
 	const open = modules.filter((m) => m.chainId === mainnet.id && m.open && m.proposal).map(toOpenProposal);
-
-	const sorted: LeadrateProposedOpen[] = sortFunction({
-		list: open,
-		headers,
-		tab,
-		reverse,
-	});
-
-	useEffect(() => {
-		const idList = list.map((l) => [l.details.chainId, l.details.module, l.details.created].join("-")).join("_");
-		const idSorted = sorted.map((l) => [l.details.chainId, l.details.module, l.details.created].join("-")).join("_");
-		if (idList != idSorted) setList(sorted);
-	}, [list, sorted]);
-
-	const handleTabOnChange = function (e: string) {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			setReverse(false);
-			setTab(e);
-		}
-	};
+	const { sorted, tab, reverse, onSort } = useTableSort(open, COLUMNS);
 
 	return (
 		<Table>
-			<TableHeader headers={headers} tab={tab} reverse={reverse} tabOnChange={handleTabOnChange} actionCol />
+			<TableHeader headers={HEADERS} tab={tab} reverse={reverse} tabOnChange={onSort} actionCol />
 			<TableBody>
-				{list.length == 0 ? (
+				{sorted.length == 0 ? (
 					<TableRowEmpty>{"There are no open proposals."}</TableRowEmpty>
 				) : (
-					list.map((p, idx) => (
+					sorted.map((p) => (
 						<GovernanceLeadrateRow
-							headers={headers}
+							headers={HEADERS}
 							tab={tab}
-							key={[p.details.chainId, p.details.module, p.details.created].join("-") || `GovernanceLeadrateRow_${idx}`}
+							key={[p.details.chainId, p.details.module, p.details.created].join("-")}
 							proposal={p}
 						/>
 					))
@@ -57,47 +48,4 @@ export default function GovernanceLeadrateTable() {
 			</TableBody>
 		</Table>
 	);
-}
-
-type SortFunctionParams = {
-	list: LeadrateProposedOpen[];
-	headers: string[];
-	tab: string;
-	reverse: boolean;
-};
-
-// @dev: for sorting priorities
-enum SortFunctionState {
-	Ready,
-	TimeLeft,
-}
-
-function sortFunction(params: SortFunctionParams): LeadrateProposedOpen[] {
-	const { list, headers, tab, reverse } = params;
-	let sortingList = [...list]; // make it writeable
-
-	if (tab === headers[0]) {
-		// Date
-		sortingList.sort((a, b) => b.details.created - a.details.created);
-	} else if (tab === headers[1]) {
-		// Proposer
-		sortingList.sort((a, b) => a.details.proposer.localeCompare(b.details.proposer));
-	} else if (tab === headers[2]) {
-		// Rate
-		sortingList.sort((a, b) => b.nextRate - a.nextRate);
-	} else if (tab === headers[3]) {
-		// State
-		sortingList.sort((a, b) => {
-			const calc = function (l: LeadrateProposedOpen): number {
-				const vetoUntil = l.nextChange * 1000;
-				const hoursUntil: number = (vetoUntil - Date.now()) / 1000 / 60 / 60;
-
-				if (hoursUntil > 0) return SortFunctionState.TimeLeft;
-				else return SortFunctionState.Ready;
-			};
-			return calc(b) - calc(a);
-		});
-	}
-
-	return reverse ? sortingList.reverse() : sortingList;
 }

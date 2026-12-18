@@ -7,21 +7,23 @@ import { useChallenges, usePositionIndex, usePrices } from "@data";
 import { Address, formatUnits, zeroAddress } from "viem";
 import { useConnection } from "wagmi";
 import MypositionsRow from "./MypositionsRow";
-import { useEffect, useMemo, useState } from "react";
+import AppButtonSecondary from "@components/AppButtonSecondary";
+import { useTableSort } from "@components/DataTable";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/router";
 import { generateExpirationCalendar, downloadCalendarFile, generateGoogleCalendarUrl } from "../../utils/calendarGenerator";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCalendarDays, faCalendarPlus } from "@fortawesome/free-solid-svg-icons";
 import { ALL_CATEGORIES, CollateralCategory, collateralMatchesCategories, normalizeAddress } from "@utils";
 
+const HEADERS: string[] = ["Collateral", "Liquidation Price", "Minted", "State"];
+const SUB_HEADERS: string[] = ["Value", "Market Price", "Available", "Time Left"];
+
+type SortColumn = { header: string; sort: (a: PositionQuery, b: PositionQuery) => number };
+
 const FILTER_OPTIONS: FilterOption[] = ALL_CATEGORIES.map((c) => ({ label: c, value: c }));
 
 export default function MypositionsTable() {
-	const headers: string[] = ["Collateral", "Liquidation Price", "Minted", "State"];
-	const subHeaders: string[] = ["Value", "Market Price", "Available", "Time Left"];
-	const [tab, setTab] = useState<string>(headers[0]);
-	const [reverse, setReverse] = useState<boolean>(false);
-	const [list, setList] = useState<PositionQuery[]>([]);
 	const [searchQuery, setSearchQuery] = useState<string>("");
 	const [activeCategories, setActiveCategories] = useState<string[]>([]);
 
@@ -61,46 +63,36 @@ export default function MypositionsTable() {
 	const flatingPositions: PositionQuery[] = Object.values(sortedByCollateral).flat(1);
 	const matchingPositions: PositionQuery[] = flatingPositions.concat(Object.values(closedPositions).flat(1));
 
-	const sorted: PositionQuery[] = sortPositions({
-		positions: matchingPositions,
-		challenges,
-		prices,
-		headers,
-		tab,
-		reverse,
+	const filtered = matchingPositions.filter((pos) => {
+		if (searchQuery) {
+			const q = searchQuery.toLowerCase();
+			if (!pos.collateralName.toLowerCase().includes(q) && !pos.collateralSymbol.toLowerCase().includes(q)) return false;
+		}
+		if (
+			activeCategories.length > 0 &&
+			!collateralMatchesCategories(normalizeAddress(pos.collateral), activeCategories as CollateralCategory[])
+		)
+			return false;
+		return true;
 	});
 
-	const filteredList = useMemo(() => {
-		return sorted.filter((pos) => {
-			if (searchQuery) {
-				const q = searchQuery.toLowerCase();
-				if (!pos.collateralName.toLowerCase().includes(q) && !pos.collateralSymbol.toLowerCase().includes(q)) return false;
-			}
-			if (
-				activeCategories.length > 0 &&
-				!collateralMatchesCategories(normalizeAddress(pos.collateral), activeCategories as CollateralCategory[])
-			)
-				return false;
-			return true;
-		});
-	}, [sorted, searchQuery, activeCategories]);
-
-	useEffect(() => {
-		const idList = list.map((l) => l.position).join("_");
-		const idFiltered = filteredList.map((l) => l.position).join("_");
-		if (idList != idFiltered) setList(filteredList);
-	}, [list, filteredList]);
-
-	const handleTabOnChange = function (e: string) {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			if (e === headers[1]) setReverse(true);
-			else setReverse(false);
-
-			setTab(e);
-		}
-	};
+	const columns: SortColumn[] = [
+		{
+			header: "Collateral",
+			sort: (a, b) => collateralValue(a, prices) - collateralValue(b, prices),
+		},
+		{
+			header: "Liquidation Price",
+			sort: (a, b) => priceRatio(a, prices) - priceRatio(b, prices),
+		},
+		{ header: "Minted", sort: (a, b) => Number(BigInt(a.minted) - BigInt(b.minted)) },
+		{
+			header: "State",
+			// same state: the later expiration first
+			sort: (a, b) => positionState(a, challenges) - positionState(b, challenges) || a.expiration - b.expiration,
+		},
+	];
+	const { sorted: list, tab, reverse, onSort } = useTableSort(filtered, columns, "Collateral");
 
 	const handleDownloadCalendar = () => {
 		if (list.length === 0) return;
@@ -119,11 +111,11 @@ export default function MypositionsTable() {
 		<>
 			<Table>
 				<TableHeadSearchable
-					headers={headers}
-					subHeaders={subHeaders}
+					headers={HEADERS}
+					subHeaders={SUB_HEADERS}
 					tab={tab}
 					reverse={reverse}
-					tabOnChange={handleTabOnChange}
+					tabOnChange={onSort}
 					actionCol
 					searchPlaceholder="Search Positions"
 					searchValue={searchQuery}
@@ -140,7 +132,7 @@ export default function MypositionsTable() {
 						<TableRowEmpty>{"You do not have any positions yet."}</TableRowEmpty>
 					) : (
 						list.map((pos) => (
-							<MypositionsRow headers={headers} subHeaders={subHeaders} tab={tab} position={pos} key={pos.position} />
+							<MypositionsRow headers={HEADERS} subHeaders={SUB_HEADERS} tab={tab} position={pos} key={pos.position} />
 						))
 					)}
 				</TableBody>
@@ -148,36 +140,19 @@ export default function MypositionsTable() {
 
 			{list.length > 0 && (
 				<div className="mb-4 flex justify-end gap-2">
-					<button
-						onClick={handleGoogleCalendar}
-						className="inline-flex items-center px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 hover:text-slate-700 transition-colors"
-						title="Add expiration reminder to Google Calendar"
-					>
+					<AppButtonSecondary size="small" width="w-auto" className="inline-flex items-center" onClick={handleGoogleCalendar}>
 						<FontAwesomeIcon icon={faCalendarPlus} className="mr-2" />
 						Add next expiration to Google Calendar
-					</button>
-					<button
-						onClick={handleDownloadCalendar}
-						className="inline-flex items-center px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 hover:text-slate-700 transition-colors"
-						title="Download expiration alerts calendar"
-					>
+					</AppButtonSecondary>
+					<AppButtonSecondary size="small" width="w-auto" className="inline-flex items-center" onClick={handleDownloadCalendar}>
 						<FontAwesomeIcon icon={faCalendarDays} className="mr-2" />
 						Download Calendar
-					</button>
+					</AppButtonSecondary>
 				</div>
 			)}
 		</>
 	);
 }
-
-type SortPositions = {
-	positions: PositionQuery[];
-	challenges: Record<Address, ChallengeQuery[]>;
-	prices: Record<Address, PriceQuery>;
-	headers: string[];
-	tab: string;
-	reverse: boolean;
-};
 
 enum PositionState {
 	Closed,
@@ -189,65 +164,27 @@ enum PositionState {
 	Expired,
 }
 
-function sortPositions(params: SortPositions): PositionQuery[] {
-	const { positions, challenges, prices, headers, tab, reverse } = params;
-	let sortingList = [...positions]; // make it writeable
+function collateralValue(p: PositionQuery, prices: Record<Address, PriceQuery>): number {
+	const size: number = parseFloat(formatUnits(BigInt(p.collateralBalance), p.collateralDecimals));
+	const price: number = prices[normalizeAddress(p.collateral)]?.price?.chf || 1;
+	return size * price;
+}
 
-	if (tab === headers[0]) {
-		// sort for Collateral Value
-		sortingList.sort((a, b) => {
-			const calc = function (p: PositionQuery) {
-				const size: number = parseFloat(formatUnits(BigInt(p.collateralBalance), p.collateralDecimals));
-				const price: number = prices[normalizeAddress(p.collateral)]?.price?.chf || 1;
-				return size * price;
-			};
-			return calc(b) - calc(a);
-		});
-	} else if (tab === headers[1]) {
-		// sort for coll.
-		sortingList.sort((a, b) => {
-			const calc = function (p: PositionQuery) {
-				const liqPrice: number = parseFloat(formatUnits(BigInt(p.price), 36 - p.collateralDecimals));
-				const price: number = prices[normalizeAddress(p.collateral)]?.price?.chf || 1;
-				return price / liqPrice;
-			};
-			return calc(b) - calc(a);
-		});
-	} else if (tab === headers[2]) {
-		// sort for minted
-		sortingList.sort((a, b) => {
-			return parseInt(b.minted) - parseInt(a.minted);
-		});
-	} else if (tab === headers[3]) {
-		// sort first for time left
-		sortingList.sort((a, b) => b.expiration - a.expiration);
+// market price relative to the liquidation price
+function priceRatio(p: PositionQuery, prices: Record<Address, PriceQuery>): number {
+	const liqPrice: number = parseFloat(formatUnits(BigInt(p.price), 36 - p.collateralDecimals));
+	const price: number = prices[normalizeAddress(p.collateral)]?.price?.chf || 1;
+	return price / liqPrice;
+}
 
-		// sort for state
-		sortingList.sort((a, b) => {
-			const calc = function (p: PositionQuery): number {
-				const pid: Address = normalizeAddress(p.position);
-				const cPos = challenges[pid] ?? [];
-				const cPosActive = cPos.filter((c) => c.status == "Active");
-				const maturity: number = (p.expiration * 1000 - Date.now()) / 1000 / 60 / 60 / 24;
+function positionState(p: PositionQuery, challenges: Record<Address, ChallengeQuery[]>): PositionState {
+	const cPosActive = (challenges[normalizeAddress(p.position)] ?? []).filter((c) => c.status == "Active");
+	const maturity: number = (p.expiration * 1000 - Date.now()) / 1000 / 60 / 60 / 24;
 
-				if (p.closed || p.denied) {
-					return PositionState.Closed;
-				} else if (cPosActive.length > 0) {
-					return PositionState.Challenged;
-				} else if (p.start * 1000 > Date.now()) {
-					return PositionState.New;
-				} else if (p.cooldown * 1000 > Date.now()) {
-					return PositionState.Cooldown;
-				} else if (maturity < 7) {
-					if (maturity > 0) return PositionState.Expiring;
-					else return PositionState.Expired;
-				} else {
-					return PositionState.Open;
-				}
-			};
-			return calc(b) - calc(a);
-		});
-	}
-
-	return reverse ? sortingList.reverse() : sortingList;
+	if (p.closed || p.denied) return PositionState.Closed;
+	if (cPosActive.length > 0) return PositionState.Challenged;
+	if (p.start * 1000 > Date.now()) return PositionState.New;
+	if (p.cooldown * 1000 > Date.now()) return PositionState.Cooldown;
+	if (maturity < 7) return maturity > 0 ? PositionState.Expiring : PositionState.Expired;
+	return PositionState.Open;
 }

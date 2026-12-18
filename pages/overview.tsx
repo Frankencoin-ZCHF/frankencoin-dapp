@@ -31,7 +31,7 @@ export default function StartPage() {
 								track("overview_connect");
 								AppKit.open();
 							}}
-							className="font-semibold text-card-input-max hover:text-card-input-hover"
+							className="font-semibold text-card-input-max hover:text-card-input-hover transition-colors rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-card-input-focus"
 						>
 							Connect your wallet
 						</button>
@@ -53,7 +53,7 @@ export default function StartPage() {
 						key={t.label}
 						href={t.href}
 						target={t.href.startsWith("http") ? "_blank" : "_self"}
-						className="flex flex-col gap-0.5 rounded-lg border border-card-input-border bg-card-body-primary px-4 py-3 hover:border-card-input-hover"
+						className="flex flex-col gap-0.5 rounded-lg border border-card-input-border bg-card-body-primary px-4 py-3 hover:border-card-input-hover transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-card-input-focus"
 					>
 						<span className="text-xs tracking-wider font-bold text-text-secondary">{t.label.toUpperCase()}</span>
 						<span className="font-semibold text-text-primary">{t.value}</span>

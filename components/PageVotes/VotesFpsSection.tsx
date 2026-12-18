@@ -23,8 +23,8 @@ export default function VotesFpsSection() {
 						href={ContractUrl(ADDRESS[mainnet.id].equity)}
 						external={true}
 					/>{" "}
-					is the governance token of the Frankencoin Ecosystem. Voting power is proportional to both
-					the number of FPS held and the holding duration. The average holding duration is{" "}
+					is the governance token of the Frankencoin Ecosystem. Voting power is proportional to both the number of FPS held and
+					the holding duration. The average holding duration is{" "}
 					<span className="font-medium text-text-primary">{formatDuration(fpsStats.avgHoldingDuration)}</span>. Under these
 					conditions, an individual FPS holder with at least{" "}
 					<span className="font-medium text-text-primary">{formatCurrency(formatUnits(fpsStats.fpsForVeto, 18))} FPS</span> held

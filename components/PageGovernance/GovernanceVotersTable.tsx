@@ -3,6 +3,7 @@ import TableBody from "../Table/TableBody";
 import Table from "../Table";
 import TableRowEmpty from "../Table/TableRowEmpty";
 import { useState } from "react";
+import { useTableSort } from "@components/DataTable";
 import { useVotingPowers, VoteDataQuote } from "@hooks";
 import { VotingSystem, QUORUM_RATIO } from "@data";
 import GovernanceVotersRow from "./GovernanceVotersRow";
@@ -27,8 +28,6 @@ interface Props {
 
 export default function GovernanceVotersTable({ system = "fps" }: Props) {
 	const headers: string[] = ["Address", "Voting Power"];
-	const [tab, setTab] = useState<string>(headers[1]);
-	const [reverse, setReverse] = useState<boolean>(false);
 	const [selected, setSelected] = useState<Set<Address>>(new Set());
 	// pure votes: only addresses holding votes themselves, ranked and measured without delegated support
 	const [pureOnly, setPureOnly] = useState<boolean>(false);
@@ -91,17 +90,13 @@ export default function GovernanceVotersTable({ system = "fps" }: Props) {
 	// available so the table isn't sparse. Rows already sorted (default: by voting power desc) fill
 	// the minimum, so quorum-passing voters take priority for free; past MIN_SHOWN only quorum still applies.
 	const MIN_SHOWN = 30;
-	const sortedAll = sortVotes({ votes: otherVotes, headers, tab, reverse, pureOnly });
+	const power = (v: VoteDataQuote) => v.votingPower + (pureOnly ? 0n : v.supportedVotingPower);
+	const columns = [
+		{ header: headers[0], sort: (a: VoteDataQuote, b: VoteDataQuote) => b.holder.localeCompare(a.holder) },
+		{ header: headers[1], sort: (a: VoteDataQuote, b: VoteDataQuote) => (power(a) > power(b) ? 1 : -1) },
+	];
+	const { sorted: sortedAll, tab, reverse, onSort: handleTabOnChange } = useTableSort(otherVotes, columns, headers[1]);
 	const sorted = sortedAll.length <= MIN_SHOWN ? sortedAll : sortedAll.filter((i, idx) => idx < MIN_SHOWN || passesQuorum(i));
-
-	const handleTabOnChange = (e: string) => {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			setReverse(false);
-			setTab(e);
-		}
-	};
 
 	return (
 		<>
@@ -163,25 +158,4 @@ export default function GovernanceVotersTable({ system = "fps" }: Props) {
 			)}
 		</>
 	);
-}
-
-type SortVotes = {
-	votes: VoteDataQuote[];
-	headers: string[];
-	tab: string;
-	reverse: boolean;
-	pureOnly: boolean;
-};
-
-function sortVotes({ votes, headers, tab, reverse, pureOnly }: SortVotes): VoteDataQuote[] {
-	const sorted = [...votes];
-
-	if (tab === headers[0]) {
-		sorted.sort((a, b) => a.holder.localeCompare(b.holder));
-	} else if (tab === headers[1]) {
-		const power = (v: VoteDataQuote) => v.votingPower + (pureOnly ? 0n : v.supportedVotingPower);
-		sorted.sort((a, b) => (power(b) > power(a) ? 1 : -1));
-	}
-
-	return reverse ? sorted.reverse() : sorted;
 }

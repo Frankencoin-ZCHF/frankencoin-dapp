@@ -75,7 +75,7 @@ export default function GovernanceVotersAction({ voter, disabled, connectedWalle
 		<div className="">
 			<GuardSupportedChain disabled={isHidden || disabled} chain={mainnet}>
 				<div className="overflow-hidden">
-<AppButton
+					<AppButton
 						className="h-10 scroll-nopeak"
 						disabled={isHidden || disabled}
 						isLoading={isDelegating}

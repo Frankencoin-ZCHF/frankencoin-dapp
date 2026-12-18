@@ -1,3 +1,4 @@
+import AppBox from "@components/AppBox";
 import { PositionQuery } from "@frankencoin/api";
 import { formatUnits } from "viem";
 import { formatCurrency, formatDateTime, normalizeAddress } from "@utils";
@@ -22,7 +23,7 @@ export default function ForceSellAuctionCard({ position }: Props) {
 	const isEnded = Date.now() >= auctionEndMs;
 
 	return (
-		<div className="rounded-lg bg-card-content-primary p-3 flex flex-col gap-2">
+		<AppBox className="flex flex-col gap-2">
 			<div className="text-sm font-semibold text-text-primary">Auction at Expiration</div>
 
 			<StatRow label="Available">
@@ -38,6 +39,6 @@ export default function ForceSellAuctionCard({ position }: Props) {
 			>
 				{isEnded ? "Auction Ended" : "Bid"}
 			</AppButton>
-		</div>
+		</AppBox>
 	);
 }

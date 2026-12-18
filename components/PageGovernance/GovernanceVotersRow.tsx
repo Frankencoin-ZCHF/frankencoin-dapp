@@ -7,6 +7,7 @@ import { track, VoteDataQuote } from "@hooks";
 import { VotingSystem, QUORUM_RATIO } from "@data";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBolt } from "@fortawesome/free-solid-svg-icons";
+import Badge from "@components/Badge";
 import AppLink from "@components/AppLink";
 import AppButtonSecondary from "@components/AppButtonSecondary";
 import GuardSupportedChain from "@components/Guards/GuardSupportedChain";
@@ -152,16 +153,8 @@ export default function GovernanceVotersRow({
 						) : (
 							<AppLink label={shortenAddress(voter.holder)} href={ContractUrl(voter.holder)} external={true} className="" />
 						)}
-						{isWrapped && (
-							<span className="text-xs font-medium px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300">
-								Wrapped
-							</span>
-						)}
-						{governanceLabel && (
-							<span className="text-xs font-medium px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300">
-								{governanceLabel}
-							</span>
-						)}
+						{isWrapped && <Badge tone="info">Wrapped</Badge>}
+						{governanceLabel && <Badge tone="neutral">{governanceLabel}</Badge>}
 					</div>
 					{supporterCount > 0 && (
 						<span className="text-sm text-text-subheader">

@@ -17,6 +17,8 @@ import AmplifierPositionCollectDialog from "@components/PageAmplifier/AmplifierP
 import AmplifierPositionCreateDialog from "@components/PageAmplifier/AmplifierPositionCreateDialog";
 import AmplifierOverviewTable from "@components/PageAmplifier/AmplifierOverviewTable";
 import DexLiquidityChart from "@components/PageAmplifier/DexLiquidityChart";
+import Notice from "@components/Notice";
+import EmptyState from "@components/EmptyState";
 import AppSelect from "@components/AppSelect";
 import {
 	AmplifiedPositionInfo,
@@ -149,10 +151,10 @@ function AmplifierDetails({ amplifier, chainId, overwrite }: DetailsProps) {
 			</AppTitle>
 
 			{expired && (
-				<div className="mt-4 text-text-warning">
+				<Notice tone="warning" className="mt-4">
 					This amplifier has expired. Anyone can now close remaining positions and collect their liquidity at the owners&apos;
 					expense, so you should withdraw yours now.
-				</div>
+				</Notice>
 			)}
 
 			<div className="mt-4">
@@ -239,11 +241,15 @@ function AmplifierNotice({ title, children }: { title: string; children: React.R
 	return (
 		<AmplifierOverview>
 			<AppCard>
-				<div className="text-lg font-bold text-center mt-4">{title}</div>
-				<div className="text-center text-text-secondary">{children}</div>
-				<AppButton className="h-10 px-4 mx-auto" width="w-auto" to="/amplifier">
-					Show Amplifiers
-				</AppButton>
+				<EmptyState
+					title={title}
+					hint={children}
+					action={
+						<AppButton className="h-10 px-4 mx-auto" width="w-auto" to="/amplifier">
+							Show Amplifiers
+						</AppButton>
+					}
+				/>
 			</AppCard>
 		</AmplifierOverview>
 	);

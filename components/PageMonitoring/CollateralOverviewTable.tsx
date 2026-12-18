@@ -11,6 +11,7 @@ import TableHeadSearchable from "../Table/TableHeadSearchable";
 import TokenLogo from "@components/TokenLogo";
 import { formatCurrency, normalizeAddress, ALL_CATEGORIES, CollateralCategory, collateralMatchesCategories, FormatType } from "@utils";
 import AppBox from "@components/AppBox";
+import { useTableSort } from "@components/DataTable";
 import { FilterOption } from "@components/Table/TableHeadSearchable";
 import { useSwapCHFAUStats, useAmplifierOverviewStats, CollateralOverviewStat } from "@hooks";
 import { useRouter } from "next/navigation";
@@ -18,6 +19,15 @@ import { ChainId } from "@frankencoin/zchf";
 import { amplifierPageLink } from "../../utils/amplifierConstants";
 
 const headers = ["Collateral", "Open Debt", "Avail. Debt", "Max Debt", "Locked Collateral"];
+// every column sorts by the amount on its first line, not by the percentage below it. The name sorts A to Z first.
+const COLUMNS: { header: string; sort: (a: CollateralOverviewStat, b: CollateralOverviewStat) => number }[] = [
+	{ header: headers[0], sort: (a, b) => b.collateral.name.localeCompare(a.collateral.name) },
+	{ header: headers[1], sort: (a, b) => deriveRow(a).openDebt - deriveRow(b).openDebt },
+	{ header: headers[2], sort: (a, b) => deriveRow(a).availDebt - deriveRow(b).availDebt },
+	{ header: headers[3], sort: (a, b) => deriveRow(a).maxDebt - deriveRow(b).maxDebt },
+	{ header: headers[4], sort: (a, b) => deriveRow(a).collValue - deriveRow(b).collValue },
+];
+
 const FILTER_OPTIONS: FilterOption[] = ALL_CATEGORIES.map((c) => ({ label: c, value: c }));
 
 /**
@@ -44,8 +54,6 @@ export default function CollateralOverviewTable() {
 	const [searchQuery, setSearchQuery] = useState("");
 	const [activeCategories, setActiveCategories] = useState<string[]>([]);
 	const [inMyWallet, setInMyWallet] = useState(false);
-	const [tab, setTab] = useState(headers[1]);
-	const [reverse, setReverse] = useState(false);
 
 	const router = useRouter();
 	const { address: walletAddress } = useConnection();
@@ -112,22 +120,8 @@ export default function CollateralOverviewTable() {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [uniqueCollaterals, balanceResults]);
 
-	const sorted = useMemo(() => {
-		const s = [...stats].sort((a, b) => {
-			if (tab === headers[0]) return a.collateral.name.localeCompare(b.collateral.name);
-			const [da, db] = [deriveRow(a), deriveRow(b)];
-			// every column sorts by the amount on its first line, not by the percentage below it
-			if (tab === headers[1]) return db.openDebt - da.openDebt;
-			if (tab === headers[2]) return db.availDebt - da.availDebt;
-			if (tab === headers[3]) return db.maxDebt - da.maxDebt;
-			if (tab === headers[4]) return db.collValue - da.collValue;
-			return 0;
-		});
-		return reverse ? s.reverse() : s;
-	}, [stats, tab, reverse]);
-
 	const filtered = useMemo(() => {
-		return sorted.filter((s) => {
+		return stats.filter((s) => {
 			if (searchQuery) {
 				const q = searchQuery.toLowerCase();
 				if (!s.collateral.name.toLowerCase().includes(q) && !s.collateral.symbol.toLowerCase().includes(q)) return false;
@@ -141,16 +135,9 @@ export default function CollateralOverviewTable() {
 				return false;
 			return true;
 		});
-	}, [sorted, searchQuery, activeCategories, inMyWallet, walletAddress, walletBalanceMap]);
+	}, [stats, searchQuery, activeCategories, inMyWallet, walletAddress, walletBalanceMap]);
 
-	const handleTabChange = (header: string) => {
-		if (tab === header) {
-			setReverse((r) => !r);
-		} else {
-			setTab(header);
-			setReverse(false);
-		}
-	};
+	const { sorted, tab, reverse, onSort } = useTableSort(filtered, COLUMNS, "Open Debt");
 
 	return (
 		<Table>
@@ -167,13 +154,13 @@ export default function CollateralOverviewTable() {
 				onFiltersChange={setActiveCategories}
 				tab={tab}
 				reverse={reverse}
-				tabOnChange={handleTabChange}
+				tabOnChange={onSort}
 			/>
 			<TableBody>
-				{filtered.length === 0 ? (
+				{sorted.length === 0 ? (
 					<TableRowEmpty>No collateral found.</TableRowEmpty>
 				) : (
-					filtered.map((stat) => {
+					sorted.map((stat) => {
 						const collateralAmount = formatCurrency(Number(formatUnits(stat.balance, stat.collateral.decimals)), 2, 2);
 						const swapUrl = bridgeSwapUrls[normalizeAddress(stat.original.position)];
 						const isBridge = !!swapUrl;

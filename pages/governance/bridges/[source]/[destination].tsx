@@ -431,8 +431,8 @@ export default function CCIPRateLimitPage() {
 			<AppCard>
 				<div className="text-lg font-semibold">Remove Lane</div>
 				<div className="text-sm text-text-secondary">
-					Permanently removes the {sourceChain.name} ↔ {destinationLabel} lane from the token pool. Requires a 7-day veto
-					window before it can be enacted.
+					Permanently removes the {sourceChain.name} ↔ {destinationLabel} lane from the token pool. Requires a 7-day veto window
+					before it can be enacted.
 				</div>
 				<div className="mt-4 md:max-w-md md:ml-auto">
 					<GuardQualifiedVoter chainId={sourceChainId} label="Propose Removal">

@@ -3,6 +3,7 @@ import Table from "../Table";
 import TableHeader from "../Table/TableHead";
 import TableRowEmpty from "../Table/TableRowEmpty";
 import { useEffect, useMemo, useState } from "react";
+import { useTableSort } from "@components/DataTable";
 import { readContract } from "wagmi/actions";
 import { WAGMI_CONFIG } from "../../app.config";
 import { ADDRESS, ChainId, SupportedChainIds, SupportedChainsMap } from "@frankencoin/zchf";
@@ -67,29 +68,36 @@ const tokenPoolReadABI = [
 	},
 ] as const;
 
-type BridgePair = { sourceChainId: ChainId; destinationSelector: bigint; inbound: RateLimiterState | null; outbound: RateLimiterState | null };
+type BridgePair = {
+	sourceChainId: ChainId;
+	destinationSelector: bigint;
+	inbound: RateLimiterState | null;
+	outbound: RateLimiterState | null;
+};
 
 const DEFAULT_SOURCE = SupportedChainsMap[mainnet.id].name;
 
+const headers: string[] = ["Configured Chain", "Other Chain", "Outgoing Limit", "Incoming Limit"];
+
+const chainName = (p: BridgePair) => SupportedChainsMap[p.sourceChainId]?.name ?? "";
+const destinationName = (p: BridgePair) => getChainByChainSelector(p.destinationSelector.toString())?.name ?? "";
+// no limit < enabled limit by capacity < disabled limiter (unlimited)
+const capacity = (l: RateLimiterState | null) => (l?.isEnabled ? l.capacity : l ? BigInt(Number.MAX_SAFE_INTEGER) : -1n);
+const byCapacity = (a: bigint, b: bigint) => (a < b ? -1 : a > b ? 1 : 0);
+
+const COLUMNS = [
+	{ header: headers[0], sort: (a: BridgePair, b: BridgePair) => chainName(b).localeCompare(chainName(a)) },
+	{ header: headers[1], sort: (a: BridgePair, b: BridgePair) => destinationName(b).localeCompare(destinationName(a)) },
+	{ header: headers[2], sort: (a: BridgePair, b: BridgePair) => byCapacity(capacity(b.outbound), capacity(a.outbound)) },
+	{ header: headers[3], sort: (a: BridgePair, b: BridgePair) => byCapacity(capacity(b.inbound), capacity(a.inbound)) },
+];
+
 export default function GovernanceCCIPBridgesTable() {
-	const headers: string[] = ["Configured Chain", "Other Chain", "Outgoing Limit", "Incoming Limit"];
 	const [pairs, setPairs] = useState<BridgePair[]>([]);
 	const [loaded, setLoaded] = useState<boolean>(false);
 
 	const [sourceFilter, setSourceFilter] = useState<string | null>(DEFAULT_SOURCE);
 	const [destinationFilter, setDestinationFilter] = useState<string | null>(null);
-
-	const [tab, setTab] = useState<string>(headers[0]);
-	const [reverse, setReverse] = useState<boolean>(false);
-
-	const handleTabOnChange = (e: string) => {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			setReverse(false);
-			setTab(e);
-		}
-	};
 
 	useEffect(() => {
 		const fetcher = async () => {
@@ -158,34 +166,16 @@ export default function GovernanceCCIPBridgesTable() {
 		return Array.from(names);
 	}, [pairs]);
 
-	const filteredPairs = pairs
-		.filter((p) => {
-			if (sourceFilter && SupportedChainsMap[p.sourceChainId]?.name !== sourceFilter) return false;
-			if (destinationFilter) {
-				const destName = getChainByChainSelector(p.destinationSelector.toString())?.name;
-				if (destName !== destinationFilter) return false;
-			}
-			return true;
-		})
-		.sort((a, b) => {
-			let cmp = 0;
-			if (tab === headers[0]) {
-				cmp = (SupportedChainsMap[a.sourceChainId]?.name ?? "").localeCompare(SupportedChainsMap[b.sourceChainId]?.name ?? "");
-			} else if (tab === headers[1]) {
-				const nameA = getChainByChainSelector(a.destinationSelector.toString())?.name ?? "";
-				const nameB = getChainByChainSelector(b.destinationSelector.toString())?.name ?? "";
-				cmp = nameA.localeCompare(nameB);
-			} else if (tab === headers[2]) {
-				const capA = a.outbound?.isEnabled ? a.outbound.capacity : a.outbound ? BigInt(Number.MAX_SAFE_INTEGER) : -1n;
-				const capB = b.outbound?.isEnabled ? b.outbound.capacity : b.outbound ? BigInt(Number.MAX_SAFE_INTEGER) : -1n;
-				cmp = capA < capB ? -1 : capA > capB ? 1 : 0;
-			} else if (tab === headers[3]) {
-				const capA = a.inbound?.isEnabled ? a.inbound.capacity : a.inbound ? BigInt(Number.MAX_SAFE_INTEGER) : -1n;
-				const capB = b.inbound?.isEnabled ? b.inbound.capacity : b.inbound ? BigInt(Number.MAX_SAFE_INTEGER) : -1n;
-				cmp = capA < capB ? -1 : capA > capB ? 1 : 0;
-			}
-			return reverse ? -cmp : cmp;
-		});
+	const filteredPairs = pairs.filter((p) => {
+		if (sourceFilter && SupportedChainsMap[p.sourceChainId]?.name !== sourceFilter) return false;
+		if (destinationFilter) {
+			const destName = getChainByChainSelector(p.destinationSelector.toString())?.name;
+			if (destName !== destinationFilter) return false;
+		}
+		return true;
+	});
+
+	const { sorted, tab, reverse, onSort: handleTabOnChange } = useTableSort(filteredPairs, COLUMNS, headers[0]);
 
 	return (
 		<Table>
@@ -219,10 +209,10 @@ export default function GovernanceCCIPBridgesTable() {
 				<TableHeader headers={headers} tab={tab} reverse={reverse} tabOnChange={handleTabOnChange} actionCol />
 			</div>
 			<TableBody>
-				{filteredPairs.length === 0 ? (
+				{sorted.length === 0 ? (
 					<TableRowEmpty>{loaded ? "No bridges match the selected filters." : "Loading bridges..."}</TableRowEmpty>
 				) : (
-					filteredPairs.map((p) => (
+					sorted.map((p) => (
 						<GovernanceCCIPBridgesRow
 							key={`${p.sourceChainId}-${p.destinationSelector.toString()}`}
 							headers={headers}

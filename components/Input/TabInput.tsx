@@ -14,7 +14,7 @@ export function TabInput({ tabs = [], tab = "", setTab = () => {} }: TabInputInt
 	return (
 		<div
 			role="tablist"
-			className="bg-card-content-primary mb-5 rounded-xl p-1 flex gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+			className="bg-card-content-primary mb-5 rounded-lg p-1 flex gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
 		>
 			{tabs.map((ts) => {
 				const selected = ts == tab;

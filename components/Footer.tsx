@@ -66,7 +66,13 @@ interface ButtonProps {
 
 const FooterButton = ({ link, text, icon }: ButtonProps) => {
 	return (
-		<Link href={link} target="_blank" rel="noreferrer" className="flex gap-1 hover:opacity-70">
+		<Link
+			href={link}
+			target="_blank"
+			rel="noreferrer"
+			aria-label={text}
+			className="flex gap-1 hover:opacity-70 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-card-input-focus rounded"
+		>
 			<FontAwesomeIcon icon={icon} className="w-6 h-6" />
 		</Link>
 	);

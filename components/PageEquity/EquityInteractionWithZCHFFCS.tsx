@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import Notice from "@components/Notice";
 import { useFCSStats, track } from "@hooks";
 import { formatBigInt, formatCurrency, shortenAddress } from "@utils";
 import { useConnection, useReadContract } from "wagmi";
@@ -272,10 +273,10 @@ export default function EquityInteractionWithZCHFFCS({ tokenFromTo, setTokenFrom
 				<div className={`mt-2 px-1 transition-opacity ${(shareLoading || proceedLoading) && "opacity-50"}`}>{conversionNote()}</div>
 
 				{!direction && !canRedeem ? (
-					<div className="mt-2 px-1 text-red-500">
+					<Notice tone="error" className="mt-2">
 						Redemptions are currently disabled — FCS must be binding (holding more than 2/3 of all FPS votes) and FPS
 						redemptions must be open before FCS can be redeemed for ZCHF.
-					</div>
+					</Notice>
 				) : null}
 
 				<div className="mx-auto mt-8 w-full flex-col">

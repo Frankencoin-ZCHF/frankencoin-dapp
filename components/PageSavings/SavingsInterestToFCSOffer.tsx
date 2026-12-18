@@ -1,6 +1,7 @@
 import { ReactNode, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCheck } from "@fortawesome/free-solid-svg-icons";
+import AppBox from "@components/AppBox";
 import AppHeroSteps, { HeroStepState } from "@components/AppHeroSteps";
 import AppLink from "@components/AppLink";
 import { SavingsChainAccount } from "@hooks";
@@ -61,7 +62,7 @@ export default function SavingsInterestToFCSOffer({ savings, enabled, title, int
 	const finished = flow.outcome == "done" || flow.outcome == "failed";
 
 	return (
-		<div className="flex flex-col gap-3 rounded-xl bg-card-content-primary p-4">
+		<AppBox className="flex flex-col gap-3">
 			<div>
 				<div className="font-bold text-text-primary">{title}</div>
 				{inFlow ? null : <div className="text-sm text-text-secondary">{intro}</div>}
@@ -126,6 +127,6 @@ export default function SavingsInterestToFCSOffer({ savings, enabled, title, int
 					}}
 				/>
 			) : null}
-		</div>
+		</AppBox>
 	);
 }

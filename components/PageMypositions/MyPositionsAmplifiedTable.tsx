@@ -6,6 +6,7 @@ import Table from "@components/Table";
 import TableBody from "@components/Table/TableBody";
 import TableHeadSearchable from "@components/Table/TableHeadSearchable";
 import TableRowEmpty from "@components/Table/TableRowEmpty";
+import { useTableSort } from "@components/DataTable";
 import MyPositionsAmplifiedRow from "./MyPositionsAmplifiedRow";
 import { useOwnedAmplifiedPositions } from "../../hooks/useAmplifiedPositions";
 import { useAmplifierOverviews } from "../../hooks/useAmplifier";
@@ -25,10 +26,20 @@ import { getAmountsForLiquidity, getSqrtRatioAtTick } from "../../utils/uniswapV
 const SHOW_EMPTY = "Show Empty Positions";
 const FILTER_CATEGORIES = [...Object.values(AMPLIFIER_STATES), SHOW_EMPTY];
 
+type Entry = { holdings?: { value: number }; chain: string; range?: { low: number }; position: { borrowed: bigint } };
+
+const SORT_COLUMNS: { header: string; sort: (a: Entry, b: Entry) => number }[] = [
+	{ header: "Assets", sort: (a, b) => (a.holdings?.value ?? 0) - (b.holdings?.value ?? 0) },
+	{ header: "Chain", sort: (a, b) => a.chain.localeCompare(b.chain) },
+	{ header: "Price Range", sort: (a, b) => (a.range?.low ?? 0) - (b.range?.low ?? 0) },
+	{
+		header: "Borrowed",
+		sort: (a, b) => (a.position.borrowed > b.position.borrowed ? 1 : a.position.borrowed < b.position.borrowed ? -1 : 0),
+	},
+];
+const HEADERS = SORT_COLUMNS.map((c) => c.header);
+
 export default function MyPositionsAmplifiedTable() {
-	const headers = ["Assets", "Chain", "Price Range", "Borrowed"];
-	const [tab, setTab] = useState<string>(headers[3]);
-	const [reverse, setReverse] = useState<boolean>(false);
 	const [searchQuery, setSearchQuery] = useState<string>("");
 	const [activeChains, setActiveChains] = useState<string[]>([]);
 	const [activeStates, setActiveStates] = useState<string[]>([]);
@@ -96,24 +107,9 @@ export default function MyPositionsAmplifiedTable() {
 		return !query || [pair, chain, position.address, amplifier.address].some((v) => v.toLowerCase().includes(query));
 	});
 
-	const list = matches.filter(({ position }) => showEmpty || position.borrowed > 0n || position.liquidity > 0n);
+	const visible = matches.filter(({ position }) => showEmpty || position.borrowed > 0n || position.liquidity > 0n);
 
-	list.sort((a, b) => {
-		if (tab === headers[0]) return (b.holdings?.value ?? 0) - (a.holdings?.value ?? 0); // largest first
-		if (tab === headers[1]) return a.chain.localeCompare(b.chain);
-		if (tab === headers[2]) return (a.range?.low ?? 0) - (b.range?.low ?? 0); // lowest first
-		return b.position.borrowed > a.position.borrowed ? 1 : b.position.borrowed < a.position.borrowed ? -1 : 0;
-	});
-	if (reverse) list.reverse();
-
-	const handleTabOnChange = (e: string) => {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			setReverse(false);
-			setTab(e);
-		}
-	};
+	const { sorted: list, tab, reverse, onSort } = useTableSort(visible, SORT_COLUMNS, "Borrowed");
 
 	const emptyText = () => {
 		if (matches.length > 0) return `Empty positions are hidden. Select "${SHOW_EMPTY}" in the filter to see them.`;
@@ -125,10 +121,10 @@ export default function MyPositionsAmplifiedTable() {
 	return (
 		<Table>
 			<TableHeadSearchable
-				headers={headers}
+				headers={HEADERS}
 				tab={tab}
 				reverse={reverse}
-				tabOnChange={handleTabOnChange}
+				tabOnChange={onSort}
 				actionCol
 				searchPlaceholder="Search by pair, chain or address"
 				searchValue={searchQuery}
@@ -153,7 +149,7 @@ export default function MyPositionsAmplifiedTable() {
 						{list.map(({ position, amplifier, overview, holdings, range, priceUnit }) => (
 							<MyPositionsAmplifiedRow
 								key={`${amplifier.chainId}-${position.address}`}
-								headers={headers}
+								headers={HEADERS}
 								tab={tab}
 								position={position}
 								chainId={amplifier.chainId}

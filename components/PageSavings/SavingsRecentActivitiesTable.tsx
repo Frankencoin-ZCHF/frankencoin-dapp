@@ -1,21 +1,45 @@
-import TableHeader from "../Table/TableHead";
-import TableBody from "../Table/TableBody";
-import Table from "../Table";
-import TableRowEmpty from "../Table/TableRowEmpty";
-import { useEffect, useState } from "react";
 import { SavingsActivityQuery } from "@frankencoin/api";
 import { useSavingsActivity } from "@data";
-import SavingsRecentActivitiesRow from "./SavingsRecentActivitiesRow";
 import { useConnection, useChainId } from "wagmi";
 import { ADDRESS, ChainId } from "@frankencoin/zchf";
-import { normalizeAddress } from "../../utils/format";
 import { mainnet } from "viem/chains";
+import { formatUnits, Hash } from "viem";
+import AppLink from "@components/AppLink";
+import DataTable, { Column } from "@components/DataTable";
+import { formatCurrency, getChain, TxUrl } from "@utils";
+import { normalizeAddress } from "../../utils/format";
+
+const formatDate = (timestamp: number) => {
+	const [, month, day, year] = new Date(timestamp * 1000).toDateString().split(" ");
+	return `${day} ${month} ${year}`;
+};
+
+const COLUMNS: Column<SavingsActivityQuery>[] = [
+	{
+		header: "Date",
+		cell: (r) => (
+			<AppLink label={formatDate(r.created)} href={TxUrl(r.txHash as Hash, getChain(r.chainId as ChainId))} external={true} />
+		),
+		sort: (a, b) => a.created - b.created,
+	},
+	{
+		header: "Kind",
+		cell: (r) => (r.kind == "InterestCollected" ? "Interest Collected" : r.kind),
+		sort: (a, b) => b.kind.localeCompare(a.kind),
+	},
+	{
+		header: "Amount",
+		cell: (r) => `${formatCurrency(formatUnits(BigInt(r.amount), 18))} ZCHF`,
+		sort: (a, b) => Number(BigInt(a.amount) - BigInt(b.amount)),
+	},
+	{
+		header: "Balance",
+		cell: (r) => `${formatCurrency(formatUnits(BigInt(r.balance), 18))} ZCHF`,
+		sort: (a, b) => Number(BigInt(a.balance) - BigInt(b.balance)),
+	},
+];
 
 export default function SavingsRecentActivitiesTable() {
-	const headers: string[] = ["Date", "Kind", "Amount", "Balance"];
-	const [tab, setTab] = useState<string>(headers[0]);
-	const [reverse, setReverse] = useState<boolean>(false);
-	const [list, setList] = useState<SavingsActivityQuery[]>([]);
 	const chainId = useChainId() as ChainId;
 	const { address } = useConnection();
 
@@ -23,72 +47,13 @@ export default function SavingsRecentActivitiesTable() {
 	const ignoreModule = normalizeAddress(ADDRESS[mainnet.id].savingsV2);
 	const matching = activities.filter((l) => l.chainId == chainId && normalizeAddress(l.module) !== ignoreModule).slice(0, 20);
 
-	const sorted: SavingsActivityQuery[] = sortFunction({ list: matching, headers, tab, reverse });
-
-	useEffect(() => {
-		const idList = list.map((l) => `${l.chainId}-${l.account}-${l.module}-${l.count}-${l.kind}`).join("_");
-		const idSorted = sorted.map((l) => `${l.chainId}-${l.account}-${l.module}-${l.count}-${l.kind}`).join("_");
-		if (idList != idSorted) setList(sorted);
-	}, [list, sorted]);
-
-	useEffect(() => {
-		if (address == undefined) setList([]);
-	}, [address]);
-
-	const handleTabOnChange = function (e: string) {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			setReverse(false);
-			setTab(e);
-		}
-	};
-
 	return (
-		<Table>
-			<TableHeader headers={headers} tab={tab} reverse={reverse} tabOnChange={handleTabOnChange} />
-			<TableBody>
-				{list.length == 0 ? (
-					<TableRowEmpty>{"There are no activities yet."}</TableRowEmpty>
-				) : (
-					list.map((r, idx) => (
-						<SavingsRecentActivitiesRow
-							headers={headers}
-							tab={tab}
-							key={`${r.chainId}-${r.account}-${r.module}-${r.count}-${r.kind}` || `SavingsRecentActivitiesRow_${idx}`}
-							item={r}
-						/>
-					))
-				)}
-			</TableBody>
-		</Table>
+		<DataTable
+			rows={matching}
+			columns={COLUMNS}
+			rowKey={(r) => `${r.chainId}-${r.account}-${r.module}-${r.count}-${r.kind}`}
+			defaultSort="Date"
+			empty="There are no activities yet."
+		/>
 	);
-}
-
-type SortFunctionParams = {
-	list: SavingsActivityQuery[];
-	headers: string[];
-	tab: string;
-	reverse: boolean;
-};
-
-function sortFunction(params: SortFunctionParams): SavingsActivityQuery[] {
-	const { list, headers, tab, reverse } = params;
-	let sortingList = [...list]; // make it writeable
-
-	if (tab === headers[0]) {
-		// Date
-		sortingList.sort((a, b) => b.created - a.created);
-	} else if (tab === headers[1]) {
-		// Kind
-		sortingList.sort((a, b) => a.kind.localeCompare(b.kind));
-	} else if (tab === headers[2]) {
-		// Amount
-		sortingList.sort((a, b) => parseInt(b.amount) - parseInt(a.amount));
-	} else if (tab === headers[3]) {
-		// Balance
-		sortingList.sort((a, b) => parseInt(b.balance) - parseInt(a.balance));
-	}
-
-	return reverse ? sortingList.reverse() : sortingList;
 }

@@ -71,7 +71,7 @@ export default function LiquidationSlider({
 			<div
 				className={`group border-card-input-border ${
 					disabled ? "bg-card-input-disabled" : "hover:border-card-input-hover"
-				} focus-within:!border-card-input-focus text-text-secondary border-2 rounded-lg px-3 py-1`}
+				} focus-within:!border-card-input-focus text-text-secondary border-2 rounded-lg px-3 py-1 transition-colors`}
 			>
 				{/* Label row */}
 				<div className="flex items-center my-1">

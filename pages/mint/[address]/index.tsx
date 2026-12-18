@@ -528,7 +528,7 @@ export default function PositionBorrow({}) {
 						<AppCard>
 							<div className="text-lg font-bold text-center mt-3">Alternative Terms</div>
 							<div className="flex-1 mt-4">
-								<div className="grid grid-cols-3 text-xs text-text-secondary pb-1 border-b border-gray-200 mb-1">
+								<div className="grid grid-cols-3 text-xs text-text-secondary pb-1 border-b border-card-input-border mb-1">
 									<div>Term</div>
 									<div className="text-center">Value</div>
 									<div className="text-right">Best</div>
@@ -538,7 +538,7 @@ export default function PositionBorrow({}) {
 									return (
 										<div
 											key={label}
-											className={`grid grid-cols-3 py-2 text-sm border-b border-gray-100 last:border-0 ${
+											className={`grid grid-cols-3 py-2 text-sm border-b border-card-input-border last:border-0 ${
 												isBest ? "text-text-secondary" : "cursor-pointer"
 											}`}
 											onClick={() => !isBest && navigate.push(`/mint/${pos.position}`)}

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import Notice from "@components/Notice";
 import AppBox from "@components/AppBox";
 import DisplayLabel from "@components/DisplayLabel";
 import DisplayAmount from "@components/DisplayAmount";
@@ -234,10 +235,10 @@ export default function EquityInteractionWithFPSFCS({ tokenFromTo, setTokenFromT
 				</div>
 
 				{!direction && !fcsStats.fcsCanUnwrap ? (
-					<div className="mt-2 px-1 text-red-500">
+					<Notice tone="error" className="mt-2">
 						Not eligible to unwrap yet — your FCS holding duration ({formatDuration(fcsStats.fcsHoldingDuration)}) must reach
 						the average holding duration ({formatDuration(fcsStats.fcsAverageHoldingDuration)}) first.
-					</div>
+					</Notice>
 				) : null}
 
 				<div className="mx-auto mt-8 w-full flex-col">

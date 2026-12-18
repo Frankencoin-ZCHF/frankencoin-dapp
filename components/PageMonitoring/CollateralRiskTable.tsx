@@ -9,6 +9,7 @@ import TableHeadSearchable, { FilterOption } from "../Table/TableHeadSearchable"
 import TableRow from "../Table/TableRow";
 import TableRowEmpty from "../Table/TableRowEmpty";
 import TokenLogo from "@components/TokenLogo";
+import { useTableSort } from "@components/DataTable";
 import {
 	formatCurrency,
 	normalizeAddress,
@@ -21,6 +22,16 @@ import {
 import { PositionQuery, PriceQuery } from "@frankencoin/api";
 
 const headers = ["Collateral", "Limit", "Risk Premium", "Reserve", "Min. Locked", "Expiration"];
+const COLUMNS: { header: string; sort: (a: RiskRow, b: RiskRow) => number }[] = [
+	// the name sorts A to Z first, equal names by the larger minimum locked value
+	{ header: headers[0], sort: (a, b) => b.collateralName.localeCompare(a.collateralName) || a.minLocked - b.minLocked },
+	{ header: headers[1], sort: (a, b) => (a.limit > b.limit ? 1 : a.limit < b.limit ? -1 : 0) },
+	{ header: headers[2], sort: (a, b) => (a.riskPremiumPPM ?? 0) - (b.riskPremiumPPM ?? 0) },
+	{ header: headers[3], sort: (a, b) => a.reservePPM - b.reservePPM },
+	{ header: headers[4], sort: (a, b) => a.minLocked - b.minLocked },
+	{ header: headers[5], sort: (a, b) => a.expiration - b.expiration },
+];
+
 const FILTER_OPTIONS: FilterOption[] = ALL_CATEGORIES.map((c) => ({ label: c, value: c }));
 
 interface RiskRow {
@@ -72,8 +83,6 @@ export default function CollateralRiskTable() {
 	const [searchQuery, setSearchQuery] = useState("");
 	const [activeCategories, setActiveCategories] = useState<string[]>([]);
 	const [inMyWallet, setInMyWallet] = useState(false);
-	const [tab, setTab] = useState(headers[4]);
-	const [reverse, setReverse] = useState(false);
 
 	const router = useRouter();
 	const { address: walletAddress } = useConnection();
@@ -102,21 +111,8 @@ export default function CollateralRiskTable() {
 		return map;
 	}, [uniqueCollaterals, balanceResults]);
 
-	const sorted = useMemo(() => {
-		const s = [...rows].sort((a, b) => {
-			if (tab === headers[0]) return a.collateralName.localeCompare(b.collateralName) || b.minLocked - a.minLocked;
-			if (tab === headers[1]) return b.limit > a.limit ? 1 : b.limit < a.limit ? -1 : 0;
-			if (tab === headers[2]) return (b.riskPremiumPPM ?? 0) - (a.riskPremiumPPM ?? 0);
-			if (tab === headers[3]) return b.reservePPM - a.reservePPM;
-			if (tab === headers[4]) return b.minLocked - a.minLocked;
-			if (tab === headers[5]) return b.expiration - a.expiration;
-			return 0;
-		});
-		return reverse ? s.reverse() : s;
-	}, [rows, tab, reverse]);
-
 	const filtered = useMemo(() => {
-		return sorted.filter((row) => {
+		return rows.filter((row) => {
 			if (searchQuery) {
 				const q = searchQuery.toLowerCase();
 				if (
@@ -134,16 +130,9 @@ export default function CollateralRiskTable() {
 			if (inMyWallet && walletAddress && (walletBalanceMap[row.collateralAddress] ?? 0n) === 0n) return false;
 			return true;
 		});
-	}, [sorted, searchQuery, activeCategories, inMyWallet, walletAddress, walletBalanceMap]);
+	}, [rows, searchQuery, activeCategories, inMyWallet, walletAddress, walletBalanceMap]);
 
-	const handleTabChange = (header: string) => {
-		if (tab === header) {
-			setReverse((r) => !r);
-		} else {
-			setTab(header);
-			setReverse(false);
-		}
-	};
+	const { sorted, tab, reverse, onSort } = useTableSort(filtered, COLUMNS, "Min. Locked");
 
 	return (
 		<Table>
@@ -160,13 +149,13 @@ export default function CollateralRiskTable() {
 				onFiltersChange={setActiveCategories}
 				tab={tab}
 				reverse={reverse}
-				tabOnChange={handleTabChange}
+				tabOnChange={onSort}
 			/>
 			<TableBody>
-				{filtered.length === 0 ? (
+				{sorted.length === 0 ? (
 					<TableRowEmpty>No original positions found.</TableRowEmpty>
 				) : (
-					filtered.map((row) => {
+					sorted.map((row) => {
 						const reservePct = row.reservePPM / 10_000;
 						const riskPct = row.riskPremiumPPM != null ? row.riskPremiumPPM / 10_000 : null;
 						const subtitle = `${row.collateralSymbol} • ${shortenAddress(row.originalAddress as Address)}`;

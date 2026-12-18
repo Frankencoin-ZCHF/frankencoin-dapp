@@ -1,77 +1,68 @@
-import Table from "@components/Table";
-import TableBody from "@components/Table/TableBody";
-import TableHeader from "@components/Table/TableHead";
-import TableRowEmpty from "@components/Table/TableRowEmpty";
+import AppLink from "@components/AppLink";
+import DataTable, { Column } from "@components/DataTable";
 import { EquityTrade } from "@data";
-import { useEffect, useState } from "react";
-import EquityTradesRow from "./EquityTradesRow";
+import { SupportedChains } from "@frankencoin/zchf";
+import { TxUrl, formatCurrency } from "@utils";
+import { formatUnits, Hash } from "viem";
+import { compareBigInt } from "../../utils/compare";
 
 interface Props {
 	trades: EquityTrade[];
 }
 
-export default function EquityTradesTable({ trades }: Props) {
-	const headers: string[] = ["Date", "Amount", "Shares", "Price"];
-	const [tab, setTab] = useState<string>(headers[0]);
-	const [reverse, setReverse] = useState<boolean>(false);
-	const [list, setList] = useState<EquityTrade[]>([]);
-
-	const sorted = sortFunction({ list: trades, headers, tab, reverse });
-
-	useEffect(() => {
-		const idList = list.map((l) => l.txHash).join("_");
-		const idSorted = sorted.map((l) => l.txHash).join("_");
-		if (idList !== idSorted) setList(sorted);
-	}, [list, sorted]);
-
-	const handleTabOnChange = (e: string) => {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			setReverse(false);
-			setTab(e);
-		}
-	};
-
-	return (
-		<Table>
-			<TableHeader headers={headers} tab={tab} reverse={reverse} tabOnChange={handleTabOnChange} />
-			<TableBody>
-				{list.length === 0 ? (
-					<TableRowEmpty>{"No trades yet."}</TableRowEmpty>
-				) : (
-					list.map((r, idx) => (
-						<EquityTradesRow headers={headers} tab={tab} key={`EquityTradesRow_${idx}_${r.txHash}`} item={r} />
-					))
-				)}
-			</TableBody>
-		</Table>
-	);
-}
-
-type SortFunctionParams = {
-	list: EquityTrade[];
-	headers: string[];
-	tab: string;
-	reverse: boolean;
+const formatDate = (timestamp: number) => {
+	const [, month, day, year] = new Date(timestamp * 1000).toDateString().split(" ");
+	return `${day} ${month} ${year}`;
 };
 
-function sortFunction({ list, headers, tab, reverse }: SortFunctionParams): EquityTrade[] {
-	const sortingList = [...list];
+const isInvest = (t: EquityTrade) => t.kind === "Invested" || t.kind === "FCS Deposit";
+// Wrap/Unwrap are a strict 1:1 FPS<->FCS swap with no ZCHF leg — no amount or price to show.
+const isWrap = (t: EquityTrade) => t.kind === "FCS Wrap" || t.kind === "FCS Unwrap";
+const sharesLabel = (t: EquityTrade) => (t.kind === "FCS Deposit" || t.kind === "FCS Withdraw" || t.kind === "FCS Wrap" ? "FCS" : "FPS");
 
-	if (tab === headers[0]) {
-		// Date
-		sortingList.sort((a, b) => b.created - a.created);
-	} else if (tab === headers[1]) {
-		// Amount
-		sortingList.sort((a, b) => (b.amount > a.amount ? 1 : -1));
-	} else if (tab === headers[2]) {
-		// Shares
-		sortingList.sort((a, b) => (b.shares > a.shares ? 1 : -1));
-	} else if (tab === headers[3]) {
-		// Price
-		sortingList.sort((a, b) => (b.price > a.price ? 1 : -1));
-	}
+const COLUMNS: Column<EquityTrade>[] = [
+	{
+		header: "Date",
+		cell: (t) => <AppLink label={formatDate(t.created)} href={TxUrl(t.txHash as Hash, SupportedChains.mainnet)} external={true} />,
+		sort: (a, b) => a.created - b.created,
+	},
+	{
+		header: "Amount",
+		cell: (t) =>
+			isWrap(t) ? (
+				"—"
+			) : (
+				<>
+					{isInvest(t) ? "-" : ""}
+					{formatCurrency(formatUnits(t.amount, 18))} ZCHF
+				</>
+			),
+		sort: (a, b) => compareBigInt(a.amount, b.amount),
+	},
+	{
+		header: "Shares",
+		cell: (t) => (
+			<>
+				{formatCurrency(formatUnits(t.shares, 18))} {sharesLabel(t)}
+			</>
+		),
+		sort: (a, b) => compareBigInt(a.shares, b.shares),
+	},
+	{
+		header: "Price",
+		cell: (t) => (isWrap(t) || t.shares === 0n ? "1:1" : `${formatCurrency(formatUnits((t.amount * 10n ** 18n) / t.shares, 18))} ZCHF`),
+		sort: (a, b) => compareBigInt(a.price, b.price),
+	},
+];
 
-	return reverse ? sortingList.reverse() : sortingList;
+export default function EquityTradesTable({ trades }: Props) {
+	return (
+		<DataTable
+			rows={trades}
+			columns={COLUMNS}
+			rowKey={(t) => `${t.txHash}-${t.kind}-${t.count}`}
+			defaultSort="Date"
+			empty="No trades yet."
+		/>
+	);
 }

@@ -1,28 +1,71 @@
-import Table from "@components/Table";
-import TableHeader from "@components/Table/TableHead";
-import TableBody from "@components/Table/TableBody";
-import TableRowEmpty from "@components/Table/TableRowEmpty";
-import ChallengesRow from "./ChallengesRow";
-import ForceSellRow from "./ForceSellRow";
-import { useEffect, useState } from "react";
 import { ChallengeQuery, PositionQuery, PriceQuery } from "@frankencoin/api";
-import { Address } from "viem";
+import { Address, formatUnits } from "viem";
+import { useRouter as useNavigation } from "next/navigation";
 import { auctionState, challengeId, useActiveChallenges, usePositionIndex, usePrices } from "@data";
-import { useNow } from "../../data/auction";
-import { formatUnits } from "viem";
-import { normalizeAddress } from "../../utils/format";
-import { getForceSellPrice, isForceSellable } from "../../utils/forceSell";
+import { auctionTimes, useNow, zchfOf } from "../../data/auction";
+import { formatCurrency, normalizeAddress } from "../../utils/format";
+import { getForceSellAuctionEnd, getForceSellPrice, isForceSellable } from "../../utils/forceSell";
+import TokenAmountCell from "@components/Table/TokenAmountCell";
+import AppButton from "@components/AppButton";
+import DataTable, { Column } from "@components/DataTable";
 
 type AuctionListItem =
-	| { kind: "challenge"; id: string; challenge: ChallengeQuery }
+	| { kind: "challenge"; id: string; challenge: ChallengeQuery; position: PositionQuery }
 	| { kind: "forcesell"; id: string; position: PositionQuery };
 
-export default function ChallengesTable() {
-	const headers: string[] = ["Available", "Price", "Phase", "Ends in"];
-	const [tab, setTab] = useState<string>(headers[0]);
-	const [reverse, setReverse] = useState<boolean>(false);
-	const [list, setList] = useState<AuctionListItem[]>([]);
+type Prices = Record<Address, PriceQuery>;
 
+const formatTimeLeft = (diff: number) => {
+	const d: number = Math.floor(diff / 1000 / 60 / 60 / 24);
+	const h: number = Math.floor((diff / 1000 / 60 / 60 / 24 - d) * 24);
+	const m: number = Math.floor(diff / 1000 / 60 - d * 24 * 60 - h * 60);
+	return `${d}d ${h}h ${m}m`;
+};
+
+/** Remaining collateral size of the auction. */
+function getRemaining(item: AuctionListItem): number {
+	const { position } = item;
+	const raw =
+		item.kind === "challenge" ? BigInt(item.challenge.size) - BigInt(item.challenge.filledSize) : BigInt(position.collateralBalance);
+	return parseFloat(formatUnits(raw, position.collateralDecimals));
+}
+
+function getAvailableChf(item: AuctionListItem, prices: Prices): number {
+	const size =
+		item.kind === "challenge"
+			? parseFloat(formatUnits(BigInt(item.challenge.size), item.position.collateralDecimals))
+			: getRemaining(item);
+	const price: number = prices[normalizeAddress(item.position.collateral)]?.price.chf || 1;
+	return size * price;
+}
+
+function getPrice(item: AuctionListItem, now: number): bigint | undefined {
+	if (item.kind === "challenge") return auctionState(item.challenge, item.position, Math.floor(now / 1000))?.price;
+	return getForceSellPrice(item.position, now);
+}
+
+function getPriceChf(item: AuctionListItem, now: number): number {
+	return parseFloat(formatUnits(getPrice(item, now) ?? 0n, 36 - item.position.collateralDecimals)) || 0;
+}
+
+/** Phase name and the time until it ends. */
+function getPhase(item: AuctionListItem, now: number): { label: string; timeLeft: string } {
+	if (item.kind === "forcesell") {
+		const end = getForceSellAuctionEnd(item.position) * 1000;
+		return now >= end ? { label: "Zero Price", timeLeft: "-" } : { label: "Declining Price", timeLeft: formatTimeLeft(end - now) };
+	}
+
+	const state = auctionState(item.challenge, item.position, Math.floor(now / 1000));
+	const times = auctionTimes(item.challenge, item.position);
+	if (state?.phase === "expired") return { label: "Zero Price", timeLeft: "-" };
+
+	const auction = state?.phase === "auction";
+	const target = (auction ? times?.end ?? 0 : times?.declineStart ?? 0) * 1000;
+	return { label: auction ? "Declining Price" : "Fixed Price", timeLeft: formatTimeLeft(Math.max(target - now, 0)) };
+}
+
+export default function ChallengesTable() {
+	const navigate = useNavigation();
 	const now = useNow();
 	const matchingChallenges = useActiveChallenges();
 	const { byAddress: positions, open: openPositions } = usePositionIndex();
@@ -31,114 +74,64 @@ export default function ChallengesTable() {
 	// Expired positions are auctioned off "silently" via forceSell (no challenge/event involved).
 	const forceSellPositions = openPositions.filter((p) => isForceSellable(p));
 
-	const combined: AuctionListItem[] = [
-		...matchingChallenges.map((c) => ({ kind: "challenge" as const, id: challengeId(c), challenge: c })),
-		...forceSellPositions.map((p) => ({
-			kind: "forcesell" as const,
-			id: `${normalizeAddress(p.position)}-forcesell`,
-			position: p,
-		})),
+	const rows: AuctionListItem[] = [];
+	for (const c of matchingChallenges) {
+		// rows without position or prices are not shown (yet)
+		const position = positions[normalizeAddress(c.position)];
+		if (!position) continue;
+		if (!prices[normalizeAddress(position.collateral)]?.price?.usd || !prices[zchfOf(position.chainId)]?.price?.usd) continue;
+		rows.push({ kind: "challenge", id: challengeId(c), challenge: c, position });
+	}
+	for (const p of forceSellPositions) rows.push({ kind: "forcesell", id: `${normalizeAddress(p.position)}-forcesell`, position: p });
+
+	const columns: Column<AuctionListItem>[] = [
+		{
+			header: "Available",
+			cell: (r) => (
+				<TokenAmountCell token={r.position.collateral} symbol={r.position.collateralSymbol}>
+					{formatCurrency(getRemaining(r))} {r.position.collateralSymbol}
+				</TokenAmountCell>
+			),
+			sort: (a, b) => getAvailableChf(a, prices) - getAvailableChf(b, prices),
+		},
+		{
+			header: "Price",
+			cell: (r) => {
+				const price = getPrice(r, now);
+				if (r.kind === "forcesell")
+					return `~${formatCurrency(formatUnits(price ?? 0n, 36 - r.position.collateralDecimals), 2, 2)} ZCHF`;
+				return `${
+					price !== undefined ? formatCurrency(formatUnits(price, 36 - r.position.collateralDecimals), 2, 2) : "(pending)"
+				} ZCHF`;
+			},
+			sort: (a, b) => getPriceChf(a, now) - getPriceChf(b, now),
+		},
+		{ header: "Phase", cell: (r) => getPhase(r, now).label },
+		{ header: "Ends in", cell: (r) => getPhase(r, now).timeLeft },
 	];
 
-	const sorted: AuctionListItem[] = sortAuctionItems({
-		items: combined,
-		positions,
-		prices,
-		now,
-		headers,
-		tab,
-		reverse,
-	});
-
-	useEffect(() => {
-		const idList = list.map((l) => l.id).join("_");
-		const idSorted = sorted.map((l) => l.id).join("_");
-		if (idList != idSorted) setList(sorted);
-	}, [list, sorted]);
-
-	const handleTabOnChange = function (e: string) {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			if (e === headers[1]) setReverse(true);
-			else if (e === headers[2]) setReverse(true);
-			else setReverse(false);
-			setTab(e);
-		}
-	};
-
 	return (
-		<Table>
-			<TableHeader headers={headers} tab={tab} reverse={reverse} tabOnChange={handleTabOnChange} actionCol />
-			<TableBody>
-				{list.length == 0 ? (
-					<TableRowEmpty>{"There are no active auctions."}</TableRowEmpty>
+		<DataTable
+			rows={rows}
+			columns={columns}
+			rowKey={(r) => r.id}
+			defaultSort="Available"
+			rawFirstCell={false}
+			empty="There are no active auctions."
+			actions={(r) =>
+				r.kind === "challenge" ? (
+					<AppButton
+						className="h-10"
+						onClick={() => navigate.push(`/monitoring/${r.challenge.position}/auction/${r.challenge.number}`)}
+					>
+						Buy
+					</AppButton>
 				) : (
-					list.map((item) =>
-						item.kind === "challenge" ? (
-							<ChallengesRow key={item.id} headers={headers} tab={tab} challenge={item.challenge} />
-						) : (
-							<ForceSellRow key={item.id} headers={headers} tab={tab} position={item.position} />
-						)
-					)
-				)}
-			</TableBody>
-		</Table>
+					<AppButton className="h-10" onClick={() => navigate.push(`/monitoring/${r.position.position}/forceSell`)}>
+						Bid
+					</AppButton>
+				)
+			}
+		/>
 	);
-}
-
-type SortAuctionItems = {
-	items: AuctionListItem[];
-	positions: Record<Address, PositionQuery>;
-	prices: Record<Address, PriceQuery>;
-	now: number;
-	headers: string[];
-	tab: string;
-	reverse: boolean;
-};
-
-function getAvailableChf(item: AuctionListItem, positions: Record<Address, PositionQuery>, prices: Record<Address, PriceQuery>): number {
-	if (item.kind === "challenge") {
-		const pos: PositionQuery = positions[normalizeAddress(item.challenge.position)];
-		const size: number = parseFloat(formatUnits(BigInt(item.challenge.size), pos.collateralDecimals));
-		const price: number = prices[normalizeAddress(pos.collateral)]?.price.chf || 1;
-		return size * price;
-	} else {
-		const pos = item.position;
-		const size: number = parseFloat(formatUnits(BigInt(pos.collateralBalance), pos.collateralDecimals));
-		const price: number = prices[normalizeAddress(pos.collateral)]?.price.chf || 1;
-		return size * price;
-	}
-}
-
-function getPriceChf(item: AuctionListItem, positions: Record<Address, PositionQuery>, now: number): number {
-	if (item.kind === "challenge") {
-		const pos: PositionQuery = positions[normalizeAddress(item.challenge.position)];
-		const raw: bigint = auctionState(item.challenge, pos, Math.floor(now / 1000))?.price ?? 0n;
-		return parseFloat(formatUnits(raw, 36 - pos.collateralDecimals)) || 0;
-	} else {
-		const pos = item.position;
-		const raw: bigint = getForceSellPrice(pos, now);
-		return parseFloat(formatUnits(raw, 36 - pos.collateralDecimals)) || 0;
-	}
-}
-
-function sortAuctionItems(params: SortAuctionItems): AuctionListItem[] {
-	const { items, positions, prices, now, headers, tab, reverse } = params;
-
-	if (tab === headers[0]) {
-		// Available auction size
-		items.sort((a, b) => getAvailableChf(b, positions, prices) - getAvailableChf(a, positions, prices));
-	} else if (tab === headers[1]) {
-		// Prices, auction prices
-		items.sort((a, b) => getPriceChf(b, positions, now) - getPriceChf(a, positions, now));
-	} else if (tab === headers[2]) {
-		// Phases, [Fixed Price, Declining Phase, Zero Price]
-		// FIXME: unchanged sorting, add feature if needed
-	} else if (tab === headers[3]) {
-		// Ends in
-		// FIXME: unchanged sorting, add feature if needed
-	}
-
-	return reverse ? items.reverse() : items;
 }

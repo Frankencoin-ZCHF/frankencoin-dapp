@@ -8,16 +8,18 @@ import { usePrices } from "@data";
 import { Address, erc20Abi, formatUnits, zeroAddress } from "viem";
 import { mainnet } from "viem/chains";
 import { useMemo, useState } from "react";
+import { useTableSort } from "@components/DataTable";
 import { useConnection, useReadContracts } from "wagmi";
 import { ALL_CATEGORIES, CollateralCategory, collateralMatchesCategories, normalizeAddress } from "@utils";
 import { useBorrowPositions, useSwapCHFAUStats, SwapVCHFStatsReturn } from "@hooks";
 
+const HEADERS: string[] = ["Collateral", "Loan-to-Value", "Interest", "Maturity"];
+
+type SortColumn = { header: string; sort: (a: PositionQuery, b: PositionQuery) => number };
+
 const FILTER_OPTIONS: FilterOption[] = ALL_CATEGORIES.map((c) => ({ label: c, value: c }));
 
 export default function BorrowTable() {
-	const headers: string[] = ["Collateral", "Loan-to-Value", "Interest", "Maturity"];
-	const [tab, setTab] = useState<string>(headers[0]);
-	const [reverse, setReverse] = useState<boolean>(false);
 	const [searchQuery, setSearchQuery] = useState<string>("");
 	const [activeCategories, setActiveCategories] = useState<string[]>([]);
 	const [inMyWallet, setInMyWallet] = useState<boolean>(false);
@@ -45,20 +47,13 @@ export default function BorrowTable() {
 		return map;
 	}, [sortedByCollateral]);
 
-	const sorted: PositionQuery[] = sortPositions(
-		[...uniquePositions, chfauBridge.asBorrowPosition],
-		coingecko,
-		headers,
-		tab,
-		reverse,
-		totalDebtByCollateral
-	);
+	const allPositions: PositionQuery[] = [...uniquePositions, chfauBridge.asBorrowPosition];
 
 	// Wallet balances, shown per row and used by the "In my wallet" toggle
 	const uniqueCollaterals = useMemo(
-		() => [...new Set(sorted.map((p) => normalizeAddress(p.collateral)))],
+		() => [...new Set(allPositions.map((p) => normalizeAddress(p.collateral)))],
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[sorted.map((p) => p.collateral).join(",")]
+		[allPositions.map((p) => p.collateral).join(",")]
 	);
 
 	const { data: balanceResults } = useReadContracts({
@@ -81,7 +76,7 @@ export default function BorrowTable() {
 	}, [uniqueCollaterals, balanceResults]);
 
 	const filteredList = useMemo(() => {
-		return sorted.filter((pos) => {
+		return allPositions.filter((pos) => {
 			const addr = normalizeAddress(pos.collateral);
 			if (searchQuery) {
 				const q = searchQuery.toLowerCase();
@@ -91,24 +86,32 @@ export default function BorrowTable() {
 			if (inMyWallet && walletAddress && (walletBalanceMap[addr] ?? 0n) === 0n) return false;
 			return true;
 		});
-	}, [sorted, searchQuery, activeCategories, inMyWallet, walletAddress, walletBalanceMap]);
+	}, [allPositions, searchQuery, activeCategories, inMyWallet, walletAddress, walletBalanceMap]);
 
-	const handleTabOnChange = function (e: string) {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			setReverse(false);
-			setTab(e);
-		}
-	};
+	const columns: SortColumn[] = [
+		{
+			// total debt across all positions per collateral
+			header: "Collateral",
+			sort: (a, b) =>
+				(totalDebtByCollateral[normalizeAddress(a.collateral)] ?? 0) - (totalDebtByCollateral[normalizeAddress(b.collateral)] ?? 0),
+		},
+		{
+			// nominal LTV = liquidation price / market price
+			header: "Loan-to-Value",
+			sort: (a, b) => nominalLtv(a, coingecko) - nominalLtv(b, coingecko),
+		},
+		{ header: "Interest", sort: (a, b) => effectiveInterest(a) - effectiveInterest(b) },
+		{ header: "Maturity", sort: (a, b) => a.expiration - b.expiration },
+	];
+	const { sorted: list, tab, reverse, onSort } = useTableSort(filteredList, columns, "Collateral");
 
 	return (
 		<Table>
 			<TableHeadSearchable
-				headers={headers}
+				headers={HEADERS}
 				tab={tab}
 				reverse={reverse}
-				tabOnChange={handleTabOnChange}
+				tabOnChange={onSort}
 				actionCol
 				searchPlaceholder="Search Positions"
 				searchValue={searchQuery}
@@ -121,14 +124,14 @@ export default function BorrowTable() {
 				onFiltersChange={setActiveCategories}
 			/>
 			<TableBody>
-				{filteredList.length == 0 ? (
+				{list.length == 0 ? (
 					<TableRowEmpty>
 						{!walletAddress ? "There are no other positions yet." : "You don't have any available collaterals in your wallet."}
 					</TableRowEmpty>
 				) : (
-					filteredList.map((pos, idx) => (
+					list.map((pos, idx) => (
 						<BorrowRow
-							headers={headers}
+							headers={HEADERS}
 							tab={tab}
 							position={pos}
 							bridgeStats={bridgeMap[normalizeAddress(pos.position)]}
@@ -143,47 +146,15 @@ export default function BorrowTable() {
 	);
 }
 
-function sortPositions(
-	list: PositionQuery[],
-	prices: Record<Address, PriceQuery>,
-	headers: string[],
-	tab: string,
-	reverse: boolean,
-	totalDebtByCollateral: Record<string, number> = {}
-): PositionQuery[] {
-	const sorting = [...list];
+function nominalLtv(p: PositionQuery, prices: Record<Address, PriceQuery>): number {
+	const liqPrice: number = parseFloat(formatUnits(BigInt(p.price), 36 - p.collateralDecimals));
+	const price: number = prices[normalizeAddress(p.collateral)]?.price?.chf || 1;
+	return liqPrice / price;
+}
 
-	if (tab === headers[0]) {
-		// sort by total debt across all positions per collateral DESC
-		sorting.sort((a, b) => {
-			const debtA = totalDebtByCollateral[normalizeAddress(a.collateral)] ?? 0;
-			const debtB = totalDebtByCollateral[normalizeAddress(b.collateral)] ?? 0;
-			return debtB - debtA;
-		});
-	} else if (tab === headers[1]) {
-		// sort for LTV, nominal LTV = liquidation price / market price
-		sorting.sort((a, b) => {
-			const calc = function (p: PositionQuery) {
-				const liqPrice: number = parseFloat(formatUnits(BigInt(p.price), 36 - p.collateralDecimals));
-				const price: number = prices[normalizeAddress(p.collateral)]?.price?.chf || 1;
-				return liqPrice / price;
-			};
-			return calc(b) - calc(a); // default: decrease
-		});
-	} else if (tab === headers[2]) {
-		// sort for Interest, effI = interest / (1 - reserve)
-		sorting.sort((a, b) => {
-			const calc = function (p: PositionQuery) {
-				const r: number = p.reserveContribution / 1000000;
-				const i: number = p.annualInterestPPM / 1000000;
-				return (i / (1 - r)) * 1000000;
-			};
-			return calc(b) - calc(a);
-		});
-	} else if (tab === headers[3]) {
-		// sort for maturity
-		sorting.sort((a, b) => b.expiration - a.expiration); // default: decrease
-	}
-
-	return reverse ? sorting.reverse() : sorting;
+// interest relative to the part of the loan that is paid out, interest / (1 - reserve)
+function effectiveInterest(p: PositionQuery): number {
+	const r: number = p.reserveContribution / 1000000;
+	const i: number = p.annualInterestPPM / 1000000;
+	return (i / (1 - r)) * 1000000;
 }

@@ -7,6 +7,7 @@ import { formatCurrency, formatDate, normalizeAddress } from "../../utils/format
 import { useContractUrl } from "@hooks";
 import { useRouter as useNavigation } from "next/navigation";
 import AppButton from "@components/AppButton";
+import Badge from "@components/Badge";
 import { shortenAddress } from "@utils";
 import { TxLabelSimple } from "@components/AddressLabel";
 
@@ -54,13 +55,7 @@ export default function MonitoringAllChallengesRow({ challenge, bids }: Props) {
 				{/* Status */}
 				<div className="flex flex-row items-center gap-2">
 					<span className="text-sm text-text-secondary">Status:</span>
-					<span
-						className={`text-sm font-semibold px-2 py-0.5 rounded bg-menu-active ${
-							isActive ? "text-green-500" : "text-yellow-500"
-						}`}
-					>
-						{isActive ? "Active" : "Ended"}
-					</span>
+					<Badge tone={isActive ? "success" : "warning"}>{isActive ? "Active" : "Ended"}</Badge>
 				</div>
 
 				{/* Bids count */}
@@ -128,13 +123,7 @@ function BidRow({ bid, position }: { bid: BidQuery; position: PositionQuery }) {
 			{/* Desktop */}
 			<div className="max-md:hidden grid grid-cols-6 gap-2 text-sm">
 				<div>
-					<span
-						className={`text-xs font-semibold px-2 py-0.5 rounded bg-menu-active ${
-							bid.bidType === "Averted" ? "text-yellow-500" : "text-green-500"
-						}`}
-					>
-						{bid.bidType}
-					</span>
+					<Badge tone={bid.bidType === "Averted" ? "warning" : "success"}>{bid.bidType}</Badge>
 				</div>
 				<div className="text-text-secondary">{shortenAddress(bid.bidder)}</div>
 				<div>
@@ -151,13 +140,7 @@ function BidRow({ bid, position }: { bid: BidQuery; position: PositionQuery }) {
 			<div className="md:hidden flex flex-col gap-1 text-sm">
 				<div className="flex justify-between">
 					<span className="text-text-subheader">Type</span>
-					<span
-						className={`text-xs font-semibold px-2 py-0.5 rounded bg-menu-active ${
-							bid.bidType === "Averted" ? "text-yellow-500" : "text-green-500"
-						}`}
-					>
-						{bid.bidType}
-					</span>
+					<Badge tone={bid.bidType === "Averted" ? "warning" : "success"}>{bid.bidType}</Badge>
 				</div>
 				<div className="flex justify-between">
 					<span className="text-text-secondary">Bidder</span>

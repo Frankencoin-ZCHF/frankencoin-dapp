@@ -19,7 +19,12 @@ export default function VotesFcsSection() {
 		<>
 			<AppTitle title="Frankencoin Shares">
 				<div className="text-text-secondary">
-					<AppLink className="inline" label="FCS (Frankencoin Share)" href={ContractUrl(ADDRESS[mainnet.id].fcs)} external={true} />{" "}
+					<AppLink
+						className="inline"
+						label="FCS (Frankencoin Share)"
+						href={ContractUrl(ADDRESS[mainnet.id].fcs)}
+						external={true}
+					/>{" "}
 					wraps FPS 1:1 and carries its own governance power on{" "}
 					<span className="font-medium text-text-primary">MinterGovernance</span>,{" "}
 					<span className="font-medium text-text-primary">InterestGovernance</span>, and{" "}
@@ -30,8 +35,8 @@ export default function VotesFcsSection() {
 					<span className="font-medium text-text-primary">{formatDuration(fcsStats.avgHoldingDuration)}</span>. Under these
 					conditions, an individual FCS holder with at least{" "}
 					<span className="font-medium text-text-primary">{formatCurrency(formatUnits(fcsStats.fpsForVeto, 18))} FCS</span> held
-					for the average duration would reach the veto threshold of 1%. If you need voting power on one of the supported multichains, sync your
-					votes first. You can track cross-chain transfers on the{" "}
+					for the average duration would reach the veto threshold of 1%. If you need voting power on one of the supported
+					multichains, sync your votes first. You can track cross-chain transfers on the{" "}
 					<AppLink
 						className=""
 						label="CCIP Explorer"

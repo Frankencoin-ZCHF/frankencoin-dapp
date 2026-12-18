@@ -22,6 +22,13 @@ import TableHeadSearchable, { FilterOption } from "@components/Table/TableHeadSe
 import TableBody from "@components/Table/TableBody";
 import TableRow from "@components/Table/TableRow";
 import TableRowEmpty from "@components/Table/TableRowEmpty";
+import DataTable, { Column } from "@components/DataTable";
+import Notice from "@components/Notice";
+import Badge from "@components/Badge";
+import Skeleton from "@components/Skeleton";
+import EmptyState from "@components/EmptyState";
+import { KeyValueList, KeyValueRow, Stat, StatGrid } from "@components/KeyValue";
+import { compareBigInt } from "../utils/compare";
 
 const TokenLogo = dynamic(() => import("@components/TokenLogo"), { ssr: false });
 
@@ -42,11 +49,21 @@ function ButtonsTab() {
 			<DemoSection title="AppButton">
 				<div className="grid grid-cols-1 md:grid-cols-3 gap-3">
 					<AppButton onClick={() => {}}>Primary</AppButton>
-					<AppButton disabled onClick={() => {}}>Disabled</AppButton>
-					<AppButton isLoading onClick={() => {}}>Loading</AppButton>
-					<AppButton error="Something went wrong" onClick={() => {}}>With Error</AppButton>
-					<AppButton warning="Double-check before proceeding" onClick={() => {}}>With Warning</AppButton>
-					<AppButton note="This action is irreversible" onClick={() => {}}>With Note</AppButton>
+					<AppButton disabled onClick={() => {}}>
+						Disabled
+					</AppButton>
+					<AppButton isLoading onClick={() => {}}>
+						Loading
+					</AppButton>
+					<AppButton error="Something went wrong" onClick={() => {}}>
+						With Error
+					</AppButton>
+					<AppButton warning="Double-check before proceeding" onClick={() => {}}>
+						With Warning
+					</AppButton>
+					<AppButton note="This action is irreversible" onClick={() => {}}>
+						With Note
+					</AppButton>
 					<AppButton to="/savings">As Link (to=)</AppButton>
 				</div>
 			</DemoSection>
@@ -54,11 +71,21 @@ function ButtonsTab() {
 			<DemoSection title="AppButtonSecondary">
 				<div className="grid grid-cols-1 md:grid-cols-3 gap-3">
 					<AppButtonSecondary onClick={() => {}}>Secondary</AppButtonSecondary>
-					<AppButtonSecondary disabled onClick={() => {}}>Disabled</AppButtonSecondary>
-					<AppButtonSecondary isLoading onClick={() => {}}>Loading</AppButtonSecondary>
-					<AppButtonSecondary error="Action failed" onClick={() => {}}>With Error</AppButtonSecondary>
-					<AppButtonSecondary warning="Double-check before proceeding" onClick={() => {}}>With Warning</AppButtonSecondary>
-					<AppButtonSecondary note="This action is irreversible" onClick={() => {}}>With Note</AppButtonSecondary>
+					<AppButtonSecondary disabled onClick={() => {}}>
+						Disabled
+					</AppButtonSecondary>
+					<AppButtonSecondary isLoading onClick={() => {}}>
+						Loading
+					</AppButtonSecondary>
+					<AppButtonSecondary error="Action failed" onClick={() => {}}>
+						With Error
+					</AppButtonSecondary>
+					<AppButtonSecondary warning="Double-check before proceeding" onClick={() => {}}>
+						With Warning
+					</AppButtonSecondary>
+					<AppButtonSecondary note="This action is irreversible" onClick={() => {}}>
+						With Note
+					</AppButtonSecondary>
 					<AppButtonSecondary to="/savings">As Link (to=)</AppButtonSecondary>
 				</div>
 			</DemoSection>
@@ -329,11 +356,13 @@ function SearchableTableDemo() {
 
 	const handleTabChange = (h: string) => {
 		if (tab === h) setReverse((r) => !r);
-		else { setReverse(false); setTab(h); }
+		else {
+			setReverse(false);
+			setTab(h);
+		}
 	};
 
-	const filtered = MOCK_ROWS
-		.filter((r) => !search || r.symbol.toLowerCase().includes(search.toLowerCase()))
+	const filtered = MOCK_ROWS.filter((r) => !search || r.symbol.toLowerCase().includes(search.toLowerCase()))
 		.filter((r) => !inMyWallet || r.inWallet)
 		.filter((r) => activeFilters.length === 0 || activeFilters.includes(r.category))
 		.sort((a, b) => {
@@ -345,39 +374,45 @@ function SearchableTableDemo() {
 
 	return (
 		<Table>
-			{[
-				<TableHeadSearchable
-					key="head"
-					headers={headers}
-					tab={tab}
-					reverse={reverse}
-					tabOnChange={handleTabChange}
-					colSpan={3}
-					searchPlaceholder="Search assets…"
-					searchValue={search}
-					onSearchChange={setSearch}
-					inMyWallet={inMyWallet}
-					onInMyWalletChange={setInMyWallet}
-					filterOptions={FILTER_OPTIONS}
-					activeFilters={activeFilters}
-					onFiltersChange={setActiveFilters}
-				/>,
-				<TableBody key="body">
-					{filtered.length === 0 ? (
-						<TableRowEmpty>No assets match your filters.</TableRowEmpty>
-					) : (
-						(filtered.map((row) => (
-							<TableRow key={row.symbol} tab={tab} headers={headers} colSpan={3}>
-								{[
-									<div key="a" className="text-left font-semibold text-text-primary">{row.symbol}</div>,
-									<div key="b">{row.balance.toLocaleString()}</div>,
-									<div key="c">${row.value.toLocaleString()}</div>,
-								] as React.ReactElement[]}
-							</TableRow>
-						)) as unknown as React.ReactElement)
-					)}
-				</TableBody>,
-			] as React.ReactElement[]}
+			{
+				[
+					<TableHeadSearchable
+						key="head"
+						headers={headers}
+						tab={tab}
+						reverse={reverse}
+						tabOnChange={handleTabChange}
+						colSpan={3}
+						searchPlaceholder="Search assets…"
+						searchValue={search}
+						onSearchChange={setSearch}
+						inMyWallet={inMyWallet}
+						onInMyWalletChange={setInMyWallet}
+						filterOptions={FILTER_OPTIONS}
+						activeFilters={activeFilters}
+						onFiltersChange={setActiveFilters}
+					/>,
+					<TableBody key="body">
+						{filtered.length === 0 ? (
+							<TableRowEmpty>No assets match your filters.</TableRowEmpty>
+						) : (
+							(filtered.map((row) => (
+								<TableRow key={row.symbol} tab={tab} headers={headers} colSpan={3}>
+									{
+										[
+											<div key="a" className="text-left font-semibold text-text-primary">
+												{row.symbol}
+											</div>,
+											<div key="b">{row.balance.toLocaleString()}</div>,
+											<div key="c">${row.value.toLocaleString()}</div>,
+										] as React.ReactElement[]
+									}
+								</TableRow>
+							)) as unknown as React.ReactElement)
+						)}
+					</TableBody>,
+				] as React.ReactElement[]
+			}
 		</Table>
 	);
 }
@@ -474,6 +509,162 @@ function TableTab() {
 	);
 }
 
+type DemoRow = { asset: string; balance: bigint; status: "Open" | "Expired" | "Challenged" };
+
+const DEMO_ROWS: DemoRow[] = [
+	{ asset: "ZCHF", balance: 1_234_560_000_000_000_000_000n, status: "Open" },
+	{ asset: "FPS", balance: 42_000_000_000_000_000_000n, status: "Expired" },
+	{ asset: "WBTC", balance: 25_000_000_000_000_000n, status: "Challenged" },
+];
+
+const STATUS_TONES = { Open: "success", Expired: "neutral", Challenged: "danger" } as const;
+
+// module level: the columns do not depend on props or state
+const DEMO_COLUMNS: Column<DemoRow>[] = [
+	{
+		header: "Asset",
+		cell: (r) => <span className="font-semibold text-text-primary">{r.asset}</span>,
+		sort: (a, b) => a.asset.localeCompare(b.asset),
+	},
+	{
+		header: "Balance",
+		cell: (r) => (Number(r.balance) / 1e18).toLocaleString("en-US"),
+		sort: (a, b) => compareBigInt(a.balance, b.balance),
+	},
+	{
+		header: "Status",
+		cell: (r) => <Badge tone={STATUS_TONES[r.status]}>{r.status}</Badge>,
+		sort: (a, b) => a.status.localeCompare(b.status),
+	},
+];
+
+function PrimitivesTab() {
+	return (
+		<div>
+			<DemoSection title="DataTable (columns, sorting, actions, footer)">
+				<DataTable
+					rows={DEMO_ROWS}
+					columns={DEMO_COLUMNS}
+					rowKey={(r) => r.asset}
+					defaultSort="Balance"
+					actions={(r) => (
+						<AppButtonSecondary size="small" onClick={() => {}}>
+							Details {r.asset}
+						</AppButtonSecondary>
+					)}
+					footer={(r) => (r.status == "Challenged" ? <Notice tone="warning">This position is under challenge.</Notice> : null)}
+				/>
+			</DemoSection>
+
+			<DemoSection title="DataTable (empty)">
+				<DataTable rows={[] as DemoRow[]} columns={DEMO_COLUMNS} rowKey={(r) => r.asset} empty="Nothing to list here." />
+			</DemoSection>
+
+			<DemoSection title="Notice">
+				<div className="flex flex-col gap-3">
+					<Notice tone="info">An informational hint.</Notice>
+					<Notice tone="success" title="Transaction confirmed">
+						Your deposit has been received.
+					</Notice>
+					<Notice
+						tone="warning"
+						action={
+							<AppButtonSecondary size="small" width="w-auto" onClick={() => {}}>
+								Action
+							</AppButtonSecondary>
+						}
+					>
+						A warning with an action on the right.
+					</Notice>
+					<Notice tone="error" title="Something went wrong">
+						An error with a title.
+					</Notice>
+				</div>
+			</DemoSection>
+
+			<DemoSection title="Badge">
+				<div className="flex flex-wrap gap-2">
+					<Badge>Neutral</Badge>
+					<Badge tone="info">Info</Badge>
+					<Badge tone="success">Open</Badge>
+					<Badge tone="warning">Expiring</Badge>
+					<Badge tone="danger">Challenged</Badge>
+				</div>
+			</DemoSection>
+
+			<DemoSection title="Skeleton">
+				<AppCard>
+					<Skeleton className="h-6 w-40" />
+					<Skeleton className="h-4 w-full" />
+					<Skeleton className="h-4 w-2/3" />
+				</AppCard>
+			</DemoSection>
+
+			<DemoSection title="EmptyState">
+				<AppCard>
+					<EmptyState
+						title="No positions yet"
+						hint="Open a position to borrow ZCHF against your collateral."
+						action={
+							<AppButton width="w-auto" className="px-4" to="/mint">
+								Borrow ZCHF
+							</AppButton>
+						}
+					/>
+				</AppCard>
+			</DemoSection>
+
+			<DemoSection title="KeyValueList / KeyValueRow">
+				<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+					<AppBox>
+						<KeyValueList>
+							<KeyValueRow label="Collateral">1.25 WBTC</KeyValueRow>
+							<KeyValueRow label="Debt">52,000 ZCHF</KeyValueRow>
+							<KeyValueRow label="Liquidation price" strong>
+								41,600 ZCHF
+							</KeyValueRow>
+						</KeyValueList>
+					</AppBox>
+					<AppBox>
+						<KeyValueList divided>
+							<KeyValueRow label="Interest">3.5%</KeyValueRow>
+							<KeyValueRow label="Reserve">10%</KeyValueRow>
+							<KeyValueRow label="Expiration">31 Dec 2026</KeyValueRow>
+						</KeyValueList>
+					</AppBox>
+				</div>
+			</DemoSection>
+
+			<DemoSection title="Stat / StatGrid">
+				<AppCard>
+					<StatGrid cols={4}>
+						<Stat label="Total Supply">42,000,000</Stat>
+						<Stat label="Reserve Ratio" hint="of all ZCHF in circulation">
+							78.9%
+						</Stat>
+						<Stat label="Savings Rate">3.5%</Stat>
+						<Stat label="Positions">128</Stat>
+					</StatGrid>
+				</AppCard>
+			</DemoSection>
+
+			<DemoSection title="AppCard with title / subtitle / actions">
+				<AppCard
+					title="Savings"
+					subtitle="Interest accrues every block"
+					actions={
+						<AppButtonSecondary size="small" width="w-auto" onClick={() => {}}>
+							Manage
+						</AppButtonSecondary>
+					}
+				>
+					<p className="text-text-secondary text-sm">Card content goes here.</p>
+				</AppCard>
+			</DemoSection>
+		</div>
+	);
+}
+
 export default function ComponentsPage() {
 	const tabs = [
 		{ label: "Buttons", content: <ButtonsTab /> },
@@ -481,6 +672,7 @@ export default function ComponentsPage() {
 		{ label: "Layout", content: <LayoutTab /> },
 		{ label: "Display", content: <DisplayTab /> },
 		{ label: "Table", content: <TableTab /> },
+		{ label: "Primitives", content: <PrimitivesTab /> },
 	];
 
 	return (

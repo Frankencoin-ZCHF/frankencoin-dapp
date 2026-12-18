@@ -206,7 +206,7 @@ export function YearBars({ bars, color, format }: { bars: YearBar[]; color: stri
 						{format(b.value)}
 					</span>
 					<span
-						className="w-full rounded-md"
+						className="w-full rounded-lg"
 						style={{
 							height: `${Math.max(3, (Math.max(b.value, 0) / max) * 130)}px`,
 							background: b.open ? `repeating-linear-gradient(135deg, ${color} 0 4px, ${color}55 4px 8px)` : color,

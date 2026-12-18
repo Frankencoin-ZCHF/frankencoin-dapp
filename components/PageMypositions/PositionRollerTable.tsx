@@ -2,12 +2,13 @@ import TableHeader from "../Table/TableHead";
 import TableBody from "../Table/TableBody";
 import Table from "../Table";
 import TableRowEmpty from "../Table/TableRowEmpty";
-import { PositionQuery, PriceQuery } from "@frankencoin/api";
-import { useActiveChallenges, usePositionIndex, usePrices } from "@data";
+import { PositionQuery } from "@frankencoin/api";
+import { useActiveChallenges, usePositionIndex } from "@data";
 import { Address, formatUnits } from "viem";
 import { normalizeAddress } from "../../utils/format";
 import { useEffect, useState } from "react";
 import PositionRollerRow from "./PositionRollerRow";
+import { useTableSort } from "@components/DataTable";
 import GuardSupportedChain from "@components/Guards/GuardSupportedChain";
 import { mainnet } from "viem/chains";
 import AppButton from "@components/AppButton";
@@ -15,6 +16,16 @@ import { useRouter as useNavigation } from "next/navigation";
 import { readContract, readContracts } from "wagmi/actions";
 import { WAGMI_CONFIG } from "../../app.config";
 import { ADDRESS, FrankencoinABI, PositionRollerV2ABI } from "@frankencoin/zchf";
+
+const liquidationPrice = (p: PositionQuery) => parseFloat(formatUnits(BigInt(p.price), 36 - p.collateralDecimals));
+
+const COLUMNS: { header: string; sort: (a: PositionQuery, b: PositionQuery) => number }[] = [
+	{ header: "Position", sort: (a, b) => b.position.localeCompare(a.position) },
+	{ header: "Liquidation Price", sort: (a, b) => liquidationPrice(a) - liquidationPrice(b) },
+	{ header: "Annual Interest", sort: (a, b) => a.annualInterestPPM - b.annualInterestPPM },
+	{ header: "Maturity", sort: (a, b) => a.expiration - b.expiration },
+];
+const HEADERS = COLUMNS.map((c) => c.header);
 
 type PositionRollerTableParams = {
 	position: PositionQuery;
@@ -24,10 +35,6 @@ type PositionRollerTableParams = {
 export default function PositionRollerTable({ position, challengeSize }: PositionRollerTableParams) {
 	const navigate = useNavigation();
 
-	const headers: string[] = ["Position", "Liquidation Price", "Annual Interest", "Maturity"];
-	const [tab, setTab] = useState<string>(headers[3]);
-	const [reverse, setReverse] = useState<boolean>(false);
-	const [list, setList] = useState<PositionQuery[]>([]);
 	const [isRepayable, setRepayable] = useState<boolean>(true);
 	const [prepareAmount, setPrepareAmount] = useState<bigint>(0n);
 
@@ -82,7 +89,6 @@ export default function PositionRollerTable({ position, challengeSize }: Positio
 
 	const { all: positions } = usePositionIndex();
 	const activeChallenges = useActiveChallenges();
-	const prices = usePrices();
 
 	const matchingPositions = positions.filter((p) => {
 		const pid: Address = normalizeAddress(p.position);
@@ -99,30 +105,7 @@ export default function PositionRollerTable({ position, challengeSize }: Positio
 		);
 	});
 
-	const sorted: PositionQuery[] = sortPositions({
-		positions: uniqueTargets(matchingPositions, position),
-		prices,
-		headers,
-		tab,
-		reverse,
-	});
-
-	useEffect(() => {
-		const idList = list.map((l) => l.position).join("_");
-		const idSorted = sorted.map((l) => l.position).join("_");
-		if (idList != idSorted) setList(sorted);
-	}, [list, sorted]);
-
-	const handleTabOnChange = function (e: string) {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			if (e === headers[1]) setReverse(true);
-			else setReverse(false);
-
-			setTab(e);
-		}
-	};
+	const { sorted: list, tab, reverse, onSort } = useTableSort(uniqueTargets(matchingPositions, position), COLUMNS, "Maturity");
 
 	const handleClick = function (position: PositionQuery) {
 		const slug = `?source=${normalizeAddress(position.position)}&chain=ethereum`;
@@ -131,7 +114,7 @@ export default function PositionRollerTable({ position, challengeSize }: Positio
 
 	return (
 		<Table>
-			<TableHeader headers={headers} tab={tab} reverse={reverse} tabOnChange={handleTabOnChange} actionCol />
+			<TableHeader headers={HEADERS} tab={tab} reverse={reverse} tabOnChange={onSort} actionCol />
 			<TableBody>
 				{list.length == 0 ? (
 					<TableRowEmpty>
@@ -149,7 +132,7 @@ export default function PositionRollerTable({ position, challengeSize }: Positio
 				) : (
 					list.map((pos) => (
 						<PositionRollerRow
-							headers={headers}
+							headers={HEADERS}
 							tab={tab}
 							source={position}
 							target={pos}
@@ -189,43 +172,4 @@ function uniqueTargets(targets: PositionQuery[], source: PositionQuery): Positio
 	}
 
 	return Array.from(unique.values());
-}
-
-type SortPositions = {
-	positions: PositionQuery[];
-	prices: Record<Address, PriceQuery>;
-	headers: string[];
-	tab: string;
-	reverse: boolean;
-};
-
-function sortPositions(params: SortPositions): PositionQuery[] {
-	const { positions, prices, headers, tab, reverse } = params;
-	let sortingList = [...positions]; // make it writeable
-
-	if (tab === headers[0]) {
-		// sort position address
-		sortingList.sort((a, b) => a.position.localeCompare(b.position));
-	} else if (tab === headers[1]) {
-		// sort for liq. price
-		sortingList.sort((a, b) => {
-			const calc = function (p: PositionQuery) {
-				const liqPrice: number = parseFloat(formatUnits(BigInt(p.price), 36 - p.collateralDecimals));
-				return liqPrice;
-			};
-			return calc(b) - calc(a);
-		});
-	} else if (tab === headers[2]) {
-		// sort for interest
-		sortingList.sort((a, b) => {
-			return b.annualInterestPPM - a.annualInterestPPM;
-		});
-	} else if (tab === headers[3]) {
-		// sort for maturity
-		sortingList.sort((a, b) => {
-			return b.expiration - a.expiration;
-		});
-	}
-
-	return reverse ? sortingList.reverse() : sortingList;
 }

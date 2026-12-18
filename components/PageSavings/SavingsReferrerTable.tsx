@@ -1,12 +1,14 @@
-import TableHeader from "../Table/TableHead";
-import TableBody from "../Table/TableBody";
-import Table from "../Table";
-import TableRowEmpty from "../Table/TableRowEmpty";
 import { useMemo, useState } from "react";
-import { Address } from "viem";
+import { Address, formatUnits } from "viem";
 import { ChainId } from "@frankencoin/zchf";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faChevronDown, faChevronUp } from "@fortawesome/free-solid-svg-icons";
 import { useSavingsReferrerMappings, SavingsReferrerMapping } from "@data";
-import SavingsReferrerRow from "./SavingsReferrerRow";
+import AppBox from "@components/AppBox";
+import AppLink from "@components/AppLink";
+import ChainLogo from "@components/ChainLogo";
+import DataTable, { Column } from "@components/DataTable";
+import { ContractUrl, formatCurrency, getChain, shortenAddress } from "@utils";
 
 export interface SavingsReferrerChainBreakdown {
 	chainId: ChainId;
@@ -22,37 +24,81 @@ export interface AggregatedSavingsReferrer {
 }
 
 export default function SavingsReferrerTable() {
-	const headers: string[] = ["Referrer", "Savers", "Chains", "Balance"];
-	const [tab, setTab] = useState<string>(headers[3]);
-	const [reverse, setReverse] = useState<boolean>(false);
-
+	const [expanded, setExpanded] = useState<Set<Address>>(new Set());
 	const { loading, mappings } = useSavingsReferrerMappings();
-
 	const aggregated = useMemo(() => aggregateByReferrer(mappings), [mappings]);
-	const sorted: AggregatedSavingsReferrer[] = sortFunction({ list: aggregated, headers, tab, reverse });
 
-	const handleTabOnChange = function (e: string) {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			setReverse(false);
-			setTab(e);
-		}
+	const toggle = (referrer: Address) => {
+		const next = new Set(expanded);
+		if (!next.delete(referrer)) next.add(referrer);
+		setExpanded(next);
 	};
 
+	const columns: Column<AggregatedSavingsReferrer>[] = [
+		{
+			header: "Referrer",
+			cell: (r) => <AppLink label={shortenAddress(r.referrer)} href={ContractUrl(r.referrer)} external={true} />,
+			sort: (a, b) => a.referrer.localeCompare(b.referrer),
+		},
+		{ header: "Savers", cell: (r) => r.accounts.length, sort: (a, b) => a.accounts.length - b.accounts.length },
+		{
+			header: "Chains",
+			cell: (r) => {
+				const hasBreakdown = r.chainBreakdown.length > 0;
+				return (
+					<button
+						type="button"
+						className={`flex items-center justify-end gap-2 ${hasBreakdown ? "cursor-pointer" : "cursor-default"}`}
+						onClick={() => hasBreakdown && toggle(r.referrer)}
+					>
+						<span>{r.chainBreakdown.length}</span>
+						{hasBreakdown && <FontAwesomeIcon icon={expanded.has(r.referrer) ? faChevronUp : faChevronDown} className="w-3" />}
+					</button>
+				);
+			},
+			sort: (a, b) => a.chainBreakdown.length - b.chainBreakdown.length,
+		},
+		{
+			header: "Balance",
+			cell: (r) => `${formatCurrency(formatUnits(r.balance, 18))} ZCHF`,
+			sort: (a, b) => (a.balance > b.balance ? 1 : a.balance < b.balance ? -1 : 0),
+		},
+	];
+
 	return (
-		<Table>
-			<TableHeader headers={headers} tab={tab} reverse={reverse} tabOnChange={handleTabOnChange} />
-			<TableBody>
-				{sorted.length == 0 ? (
-					<TableRowEmpty>{loading ? "Loading..." : "There are no referrals yet."}</TableRowEmpty>
-				) : (
-					sorted.map((r, idx) => (
-						<SavingsReferrerRow headers={headers} tab={tab} key={r.referrer || `SavingsReferrerRow_${idx}`} item={r} />
-					))
-				)}
-			</TableBody>
-		</Table>
+		<DataTable
+			rows={aggregated}
+			columns={columns}
+			rowKey={(r) => r.referrer}
+			defaultSort="Balance"
+			empty={loading ? "Loading..." : "There are no referrals yet."}
+			footer={(r) => (expanded.has(r.referrer) && r.chainBreakdown.length > 0 ? <ChainBreakdown item={r} /> : null)}
+		/>
+	);
+}
+
+function ChainBreakdown({ item }: { item: AggregatedSavingsReferrer }) {
+	return (
+		<AppBox tight className="text-sm">
+			<div className="grid grid-cols-3 items-center text-text-header font-bold pb-2">
+				<div>Chain</div>
+				<div className="text-right">Savers</div>
+				<div className="text-right">Balance</div>
+			</div>
+			{item.chainBreakdown.map((c) => {
+				const chain = getChain(c.chainId);
+				return (
+					<div key={c.chainId} className="grid grid-cols-3 items-center py-1">
+						<div className="flex items-center gap-2">
+							<ChainLogo chain={chain.name} size={5} />
+							<span>{chain.name}</span>
+						</div>
+						<div className="text-right">{c.savers}</div>
+						<div className="text-right">{formatCurrency(formatUnits(c.balance, 18))} ZCHF</div>
+					</div>
+				);
+			})}
+		</AppBox>
 	);
 }
 
@@ -90,32 +136,4 @@ function aggregateByReferrer(mappings: SavingsReferrerMapping[]): AggregatedSavi
 			balance: c.balance,
 		})),
 	}));
-}
-
-type SortFunctionParams = {
-	list: AggregatedSavingsReferrer[];
-	headers: string[];
-	tab: string;
-	reverse: boolean;
-};
-
-function sortFunction(params: SortFunctionParams): AggregatedSavingsReferrer[] {
-	const { list, headers, tab, reverse } = params;
-	let sortingList = [...list]; // make it writeable
-
-	if (tab === headers[0]) {
-		// Referrer
-		sortingList.sort((a, b) => b.referrer.localeCompare(a.referrer));
-	} else if (tab === headers[1]) {
-		// Savers
-		sortingList.sort((a, b) => b.accounts.length - a.accounts.length);
-	} else if (tab === headers[2]) {
-		// Chains
-		sortingList.sort((a, b) => b.chainBreakdown.length - a.chainBreakdown.length);
-	} else if (tab === headers[3]) {
-		// Balance
-		sortingList.sort((a, b) => (b.balance > a.balance ? 1 : b.balance < a.balance ? -1 : 0));
-	}
-
-	return reverse ? sortingList.reverse() : sortingList;
 }

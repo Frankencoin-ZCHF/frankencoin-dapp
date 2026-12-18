@@ -1,23 +1,48 @@
-import Table from "@components/Table";
-import TableHeader from "@components/Table/TableHead";
-import TableBody from "@components/Table/TableBody";
-import TableRowEmpty from "@components/Table/TableRowEmpty";
 import { useConnection } from "wagmi";
 import { Address, formatUnits, zeroAddress } from "viem";
-import { normalizeAddress } from "../../utils/format";
-import { BidQuery, PositionQuery } from "@frankencoin/api";
-import { useBids, usePositionIndex } from "@data";
-import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
-import MyPositionsBidsRow from "./MyPositionsBidsRow";
+import { useRouter as useNavigation } from "next/navigation";
+import { BidQuery, PositionQuery } from "@frankencoin/api";
+import { challengeId, useBids, useChallenges, usePositionIndex } from "@data";
+import { formatCurrency, normalizeAddress } from "../../utils/format";
+import { TxUrl } from "@utils";
+import AppButton from "@components/AppButton";
+import AppButtonSecondary from "@components/AppButtonSecondary";
+import DataTable, { Column } from "@components/DataTable";
+import TokenAmountCell from "@components/Table/TokenAmountCell";
+
+type BidRow = { bid: BidQuery; position: PositionQuery; active: boolean };
+
+const priceOf = (r: BidRow) => parseFloat(formatUnits(BigInt(r.bid.price), 36 - r.position.collateralDecimals));
+const sizeOf = (r: BidRow) => parseFloat(formatUnits(BigInt(r.bid.filledSize), r.position.collateralDecimals));
+
+const COLUMNS: Column<BidRow>[] = [
+	{
+		header: "Filled Size",
+		cell: (r) => (
+			<TokenAmountCell token={r.position.collateral} symbol={r.position.collateralSymbol}>
+				{formatCurrency(formatUnits(BigInt(r.bid.filledSize), r.position.collateralDecimals))} {r.position.collateralSymbol}
+			</TokenAmountCell>
+		),
+		sort: (a, b) => sizeOf(a) * priceOf(a) - sizeOf(b) * priceOf(b),
+	},
+	{
+		header: "Price",
+		cell: (r) => `${formatCurrency(formatUnits(BigInt(r.bid.price), 36 - r.position.collateralDecimals), 2, 2)} ZCHF`,
+		sort: (a, b) => priceOf(a) - priceOf(b),
+	},
+	{
+		header: "Bid Amount",
+		cell: (r) => `${formatCurrency(formatUnits(BigInt(r.bid.bid), 18), 2, 2)} ZCHF`,
+		sort: (a, b) => parseFloat(formatUnits(BigInt(a.bid.bid), 18)) - parseFloat(formatUnits(BigInt(b.bid.bid), 18)),
+	},
+	{ header: "State", cell: (r) => r.bid.bidType, sort: (a, b) => a.bid.bidType.localeCompare(b.bid.bidType) },
+];
 
 export default function MyPositionsBidsTable() {
-	const headers: string[] = ["Filled Size", "Price", "Bid Amount", "State"];
-	const [tab, setTab] = useState<string>(headers[0]);
-	const [reverse, setReverse] = useState<boolean>(false);
-	const [list, setList] = useState<BidQuery[]>([]);
-
+	const navigate = useNavigation();
 	const { byAddress: positions } = usePositionIndex();
+	const challenges = useChallenges();
 
 	const router = useRouter();
 	const overwrite = router.query.address as Address;
@@ -26,90 +51,39 @@ export default function MyPositionsBidsTable() {
 	const account = overwrite || address || zeroAddress;
 
 	const bids = useBids({ bidder: normalizeAddress(account) });
-	const matchingBids = bids.filter((b) => normalizeAddress(b.bidder) === normalizeAddress(account));
 
-	const sorted: BidQuery[] = sortBids({
-		bids: matchingBids,
-		positions,
-		headers,
-		tab,
-		reverse,
-	});
-
-	useEffect(() => {
-		const idList = list.map((l) => l.position).join("_");
-		const idSorted = sorted.map((l) => l.position).join("_");
-		if (idList != idSorted) setList(sorted);
-	}, [list, sorted]);
-
-	const handleTabOnChange = function (e: string) {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			setReverse(false);
-			setTab(e);
-		}
-	};
-
-	return (
-		<Table>
-			<TableHeader headers={headers} tab={tab} reverse={reverse} tabOnChange={handleTabOnChange} actionCol />
-			<TableBody>
-				{list.length == 0 ? (
-					<TableRowEmpty>{"You do not have any bids yet."}</TableRowEmpty>
-				) : (
-					list.map((b) => (
-						<MyPositionsBidsRow key={`${b.chainId}-${b.txHash}-${b.numberBid}`} headers={headers} tab={tab} bid={b} />
-					))
-				)}
-			</TableBody>
-		</Table>
-	);
-}
-
-type SortBids = {
-	bids: BidQuery[];
-	positions: Record<Address, PositionQuery>;
-	headers: string[];
-	tab: string;
-	reverse: boolean;
-};
-
-function sortBids(params: SortBids): BidQuery[] {
-	const { bids, positions, headers, tab, reverse } = params;
-
-	if (tab === headers[0]) {
-		// Filled Size
-		bids.sort((a, b) => {
-			const calc = function (b: BidQuery) {
-				const pos: PositionQuery = positions[normalizeAddress(b.position)];
-				const size: number = parseFloat(formatUnits(BigInt(b.filledSize), pos.collateralDecimals));
-				const price: number = parseFloat(formatUnits(BigInt(b.price), 36 - pos.collateralDecimals));
-				return size * price;
-			};
-			return calc(b) - calc(a);
-		});
-	} else if (tab === headers[1]) {
-		// Price
-		bids.sort((a, b) => {
-			const calc = function (b: BidQuery) {
-				const pos: PositionQuery = positions[normalizeAddress(b.position)];
-				return parseFloat(formatUnits(BigInt(b.price), 36 - pos.collateralDecimals));
-			};
-			return calc(b) - calc(a);
-		});
-	} else if (tab === headers[2]) {
-		// Bid Amount
-		bids.sort((a, b) => {
-			const calc = function (b: BidQuery) {
-				return parseFloat(formatUnits(BigInt(b.bid), 18));
-			};
-			return calc(b) - calc(a);
-		});
-	} else if (tab === headers[3]) {
-		// Type
-		bids.sort((a, b) => a.bidType.localeCompare(b.bidType));
+	// bids of unknown positions or challenges are not shown
+	const rows: BidRow[] = [];
+	for (const bid of bids) {
+		if (normalizeAddress(bid.bidder) !== normalizeAddress(account)) continue;
+		const position = positions[normalizeAddress(bid.position)];
+		const challenge = challenges.find((c) => challengeId(c) === challengeId(bid));
+		if (!position || !challenge) continue;
+		rows.push({ bid, position, active: challenge.status === "Active" && address === bid.bidder });
 	}
 
-	return reverse ? bids.reverse() : bids;
+	return (
+		<DataTable
+			rows={rows}
+			columns={COLUMNS}
+			rowKey={(r) => `${r.bid.chainId}-${r.bid.txHash}-${r.bid.numberBid}`}
+			defaultSort="Filled Size"
+			rawFirstCell={false}
+			empty="You do not have any bids yet."
+			actions={(r) =>
+				r.active ? (
+					<AppButton
+						className="h-10"
+						onClick={() => navigate.push(`/monitoring/${normalizeAddress(r.bid.position)}/auction/${r.bid.number}`)}
+					>
+						Buy Again
+					</AppButton>
+				) : (
+					<AppButtonSecondary className="h-10" onClick={() => window.open(TxUrl(r.bid.txHash), "_blank")}>
+						View
+					</AppButtonSecondary>
+				)
+			}
+		/>
+	);
 }

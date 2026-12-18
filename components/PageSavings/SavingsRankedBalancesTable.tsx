@@ -1,85 +1,53 @@
-import TableHeader from "../Table/TableHead";
-import TableBody from "../Table/TableBody";
-import Table from "../Table";
-import TableRowEmpty from "../Table/TableRowEmpty";
-import { useEffect, useState } from "react";
 import { SavingsBalance } from "@frankencoin/api";
+import { ChainId } from "@frankencoin/zchf";
+import { Address, formatUnits } from "viem";
 import { useSavingsRanking } from "@data";
-import SavingsRankedBalancesRow from "./SavingsRankedBalancesRow";
+import AppLink from "@components/AppLink";
+import DataTable, { Column } from "@components/DataTable";
+import { ContractUrl, formatCurrency, getChain, shortenAddress } from "@utils";
 
-export default function SavingsRankedBalancesTable() {
-	const headers: string[] = ["Activity", "Saver", "Chain", "Claimed", "Balance"];
-	const [tab, setTab] = useState<string>(headers[4]);
-	const [reverse, setReverse] = useState<boolean>(false);
-	const [list, setList] = useState<SavingsBalance[]>([]);
-
-	const ranked = useSavingsRanking();
-
-	const sorted: SavingsBalance[] = sortFunction({ list: ranked, headers, tab, reverse }).slice(0, 10);
-
-	useEffect(() => {
-		const idList = list.map((l) => `${l.chainId}-${l.account}`).join("_");
-		const idSorted = sorted.map((l) => `${l.chainId}-${l.account}`).join("_");
-		if (idList != idSorted) setList(sorted);
-	}, [list, sorted]);
-
-	const handleTabOnChange = function (e: string) {
-		if (tab === e) {
-			setReverse(!reverse);
-		} else {
-			setReverse(false);
-			setTab(e);
-		}
-	};
-
-	return (
-		<Table>
-			<TableHeader headers={headers} tab={tab} reverse={reverse} tabOnChange={handleTabOnChange} />
-			<TableBody>
-				{list.length == 0 ? (
-					<TableRowEmpty>{"There are no rankings yet."}</TableRowEmpty>
-				) : (
-					list.map((r, idx) => (
-						<SavingsRankedBalancesRow
-							headers={headers}
-							tab={tab}
-							key={`${r.chainId}-${r.account}` || `SavingsRankedBalancesRow_${idx}`}
-							item={r}
-						/>
-					))
-				)}
-			</TableBody>
-		</Table>
-	);
-}
-
-type SortFunctionParams = {
-	list: SavingsBalance[];
-	headers: string[];
-	tab: string;
-	reverse: boolean;
+const formatDate = (timestamp: number) => {
+	const [, month, day, year] = new Date(timestamp * 1000).toDateString().split(" ");
+	return `${day} ${month} ${year}`;
 };
 
-function sortFunction(params: SortFunctionParams): SavingsBalance[] {
-	const { list, headers, tab, reverse } = params;
-	let sortingList = [...list]; // make it writeable
+const COLUMNS: Column<SavingsBalance>[] = [
+	{ header: "Activity", cell: (r) => formatDate(r.updated), sort: (a, b) => a.updated - b.updated },
+	{
+		header: "Saver",
+		cell: (r) => (
+			<AppLink
+				label={shortenAddress(r.account as Address)}
+				href={ContractUrl(r.account as Address, getChain(r.chainId as ChainId))}
+				external={true}
+			/>
+		),
+		sort: (a, b) => a.account.localeCompare(b.account),
+	},
+	{ header: "Chain", cell: (r) => getChain(r.chainId as ChainId).name, sort: (a, b) => a.chainId - b.chainId },
+	{
+		header: "Claimed",
+		cell: (r) => `${formatCurrency(formatUnits(BigInt(r.interest), 18))} ZCHF`,
+		sort: (a, b) => Number(BigInt(a.interest) - BigInt(b.interest)),
+	},
+	{
+		header: "Balance",
+		cell: (r) => `${formatCurrency(formatUnits(BigInt(r.balance), 18))} ZCHF`,
+		sort: (a, b) => Number(BigInt(a.balance) - BigInt(b.balance)),
+	},
+];
 
-	if (tab === headers[0]) {
-		// Date
-		sortingList.sort((a, b) => b.created - a.created);
-	} else if (tab === headers[1]) {
-		// Saver
-		sortingList.sort((a, b) => b.account.localeCompare(a.account));
-	} else if (tab === headers[2]) {
-		// Chain
-		sortingList.sort((a, b) => b.chainId - a.chainId);
-	} else if (tab === headers[3]) {
-		// Amount
-		sortingList.sort((a, b) => parseInt(b.interest) - parseInt(a.interest));
-	} else if (tab === headers[4]) {
-		// Balance
-		sortingList.sort((a, b) => parseInt(b.balance) - parseInt(a.balance));
-	}
+export default function SavingsRankedBalancesTable() {
+	const ranked = useSavingsRanking();
 
-	return reverse ? sortingList.reverse() : sortingList;
+	return (
+		<DataTable
+			rows={ranked}
+			columns={COLUMNS}
+			rowKey={(r) => `${r.chainId}-${r.module}-${r.account}`}
+			defaultSort="Balance"
+			limit={10}
+			empty="There are no rankings yet."
+		/>
+	);
 }
