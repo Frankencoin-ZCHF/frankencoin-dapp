@@ -145,7 +145,7 @@ export default function TableHeadSearchable({
 					<div className="relative" ref={filterRef}>
 						<button
 							onClick={() => setFilterOpen((prev) => !prev)}
-							className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm transition-colors ${
+							className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm transition-colors ${
 								filterOpen || totalActiveFilters > 0
 									? "border-button-default text-button-default bg-blue-50 dark:bg-blue-900/20"
 									: "dark:border-gray-600 text-text-secondary hover:bg-button-disabled"
