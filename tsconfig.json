@@ -19,6 +19,7 @@
 		"paths": {
 			"@components/*": ["./components/*"],
 			"@hooks": ["./hooks"],
+			"@data": ["./data"],
 			"@utils": ["./utils"],
 			"@contracts": ["./contracts"]
 		},
