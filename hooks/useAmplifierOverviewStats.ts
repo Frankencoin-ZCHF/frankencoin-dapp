@@ -1,8 +1,8 @@
 import { useMemo } from "react";
-import { useSelector } from "react-redux";
 import { Address, parseUnits } from "viem";
+import { ChainId } from "@frankencoin/zchf";
 import { AmplifierQuery, PositionQuery, PriceQuery } from "@frankencoin/api";
-import { RootState } from "../redux/redux.store";
+import { useAmplifiers, usePrices } from "@data";
 import { normalizeAddress } from "@utils";
 import { type CollateralOverviewStat } from "./useSwapVCHFStats";
 
@@ -21,7 +21,7 @@ export function amplifierToCollateralOverview(amplifier: AmplifierQuery, zchfPri
 	const usdPriceInZchf = amplifier.usdPerZchf > 0 ? 1 / amplifier.usdPerZchf : 0;
 
 	const collateral: PriceQuery = {
-		chainId: amplifier.chainId,
+		chainId: amplifier.chainId as ChainId,
 		address: usdAddress,
 		name: `Uniswap ${amplifier.usdSymbol} Amplifier`,
 		symbol: amplifier.usdSymbol,
@@ -31,7 +31,7 @@ export function amplifierToCollateralOverview(amplifier: AmplifierQuery, zchfPri
 	};
 
 	const mint: PriceQuery = zchfPrice ?? {
-		chainId: amplifier.chainId,
+		chainId: amplifier.chainId as ChainId,
 		address: zchfAddress,
 		name: "Frankencoin",
 		symbol: "ZCHF",
@@ -75,11 +75,11 @@ export function amplifierToCollateralOverview(amplifier: AmplifierQuery, zchfPri
 }
 
 /**
- * The amplifiers of the redux store, shaped as collateral overview rows.
+ * The amplifiers of the API, shaped as collateral overview rows.
  */
 export const useAmplifierOverviewStats = (): CollateralOverviewStat[] => {
-	const list = useSelector((state: RootState) => state.amplifiers.list);
-	const { coingecko } = useSelector((state: RootState) => state.prices);
+	const list = useAmplifiers();
+	const coingecko = usePrices();
 
 	return useMemo(
 		() => list.map((a) => amplifierToCollateralOverview(a, coingecko[normalizeAddress(a.zchf) as Address])),

@@ -1,9 +1,8 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import Head from "next/head";
 import { useRouter } from "next/router";
 import { isAddress } from "viem";
 import { useConnection } from "wagmi";
-import { useSelector } from "react-redux";
 import { mainnet } from "viem/chains";
 import { ADDRESS } from "@frankencoin/zchf";
 import { formatCurrency, normalizeAddress } from "@utils";
@@ -12,13 +11,12 @@ import AppHeroSteps from "@components/AppHeroSteps";
 import AppLink from "@components/AppLink";
 import VaultInteractionCard from "@components/PageVault/VaultInteractionCard";
 import VaultChainBalancesTable from "@components/PageVault/VaultChainBalancesTable";
-import { RootState, store } from "../../redux/redux.store";
-import { fetchLeadrate } from "../../redux/slices/savings.slice";
+import { useSavingsInfo } from "@data";
 
 export default function VaultPage() {
 	const router = useRouter();
 	const { address } = useConnection();
-	const { status } = useSelector((state: RootState) => state.savings.savingsInfo);
+	const savingsInfo = useSavingsInfo();
 
 	const queryAddress = router.query.address as string | undefined;
 	const viewAddress = useMemo(() => {
@@ -29,11 +27,8 @@ export default function VaultPage() {
 		!!queryAddress && isAddress(queryAddress) && (!address || normalizeAddress(queryAddress) !== normalizeAddress(address));
 
 	const savingsAddress = normalizeAddress(ADDRESS[mainnet.id].savingsReferral);
-	const saveRate = (status[mainnet.id]?.[savingsAddress]?.rate ?? 0) / 10000;
-
-	useEffect(() => {
-		store.dispatch(fetchLeadrate());
-	}, []);
+	const saveRate =
+		(savingsInfo?.modules.find((m) => m.chainId === mainnet.id && normalizeAddress(m.module) === savingsAddress)?.rate ?? 0) / 10000;
 
 	return (
 		<>

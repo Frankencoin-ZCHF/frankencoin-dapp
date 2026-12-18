@@ -5,12 +5,10 @@ import MyPositionsChallengesTable from "@components/PageMypositions/MyPositionsC
 import MyPositionsBidsTable from "@components/PageMypositions/MyPositionsBidsTable";
 import { useRouter } from "next/router";
 import { Address, isAddress, zeroAddress } from "viem";
-import { shortenAddress } from "@utils";
-import { useEffect, useState } from "react";
-import { store } from "../../redux/redux.store";
-import { fetchPositionsList } from "../../redux/slices/positions.slice";
-import { fetchChallengesList } from "../../redux/slices/challenges.slice";
-import { fetchBidsList } from "../../redux/slices/bids.slice";
+import { normalizeAddress, shortenAddress } from "@utils";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ownerReportQuery, ownerValueLockedQuery, useMintingUpdates } from "@data";
 import AppTitle from "@components/AppTitle";
 import AppLink from "@components/AppLink";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -19,8 +17,6 @@ import { useContractUrl } from "@hooks";
 import { useConnection } from "wagmi";
 import ReportsPositionsYearlyTable from "@components/PageReports/ReportsPositionsYearlyTable";
 import { OwnerPositionDebt, OwnerPositionFees, OwnerPositionValueLocked } from "../report";
-import { FRANKENCOIN_API_CLIENT } from "../../app.config";
-import { ApiOwnerDebt, ApiOwnerValueLocked } from "@frankencoin/api";
 import PersonalizedNotifications from "@components/PageMypositions/PersonalizedNotifications";
 
 export default function Positions() {
@@ -31,67 +27,25 @@ export default function Positions() {
 	const account = overwrite ?? address ?? zeroAddress;
 	const accountUrl = useContractUrl(account);
 
-	const [isLoading, setLoading] = useState<boolean>(false);
-	const [error, setError] = useState<string>("");
+	const owner: Address | undefined = overwrite ?? address;
+	const ownerLower = owner ? normalizeAddress(owner) : undefined;
 
-	const [ownerPositionFees, setOwnerPositionFees] = useState<OwnerPositionFees[]>([]);
-	const [ownerPositionDebt, setOwnerPositionDebt] = useState<OwnerPositionDebt[]>([]);
-	const [ownerPositionValueLocked, setOwnerPositionValueLocked] = useState<OwnerPositionValueLocked[]>([]);
+	const { updates } = useMintingUpdates({ owner: ownerLower, feePaid: true }, !!ownerLower);
+	const { data: ownerReport } = useQuery(ownerReportQuery(ownerLower));
+	const { data: ownerValueLocked } = useQuery(ownerValueLockedQuery(ownerLower));
 
-	useEffect(() => {
-		store.dispatch(fetchPositionsList());
-		store.dispatch(fetchChallengesList());
-		store.dispatch(fetchBidsList());
-	}, []);
-
-	useEffect(() => {
-		if (address == undefined && overwrite == undefined) {
-			setOwnerPositionFees([]);
-			setOwnerPositionDebt([]);
-			setError("");
-			return;
-		}
-
-		setLoading(true);
-		const fetcher = async () => {
-			try {
-				const responsePositionsFees = await FRANKENCOIN_API_CLIENT.get(`/positions/owner/${overwrite || address}/fees`);
-				setOwnerPositionFees((responsePositionsFees.data as { t: number; f: string }[]).map((i) => ({ t: i.t, f: BigInt(i.f) })));
-
-				const responsePositionsDebt = await FRANKENCOIN_API_CLIENT.get(`/positions/owner/${overwrite || address}/debt`);
-				const debt = responsePositionsDebt.data as ApiOwnerDebt;
-
-				const yearly: OwnerPositionDebt[] = Object.keys(debt).map((y) => ({
-					y: Number(y),
-					d: BigInt(debt[Number(y)]),
-				}));
-
-				setOwnerPositionDebt(yearly);
-
-				const responsePositionsValueLocked = await FRANKENCOIN_API_CLIENT.get(`/prices/owner/${overwrite || address}/valueLocked`);
-				const value = responsePositionsValueLocked.data as ApiOwnerValueLocked;
-
-				const yearlyValue: OwnerPositionValueLocked[] = Object.keys(value).map((y) => ({
-					y: Number(y),
-					v: BigInt(value[Number(y)]),
-				}));
-
-				setOwnerPositionValueLocked(yearlyValue);
-
-				// clear all errors
-				setError("");
-			} catch (error) {
-				if (typeof error == "string") {
-					setError(error);
-				} else {
-					setError("Something did not work correctly");
-				}
-			}
-		};
-
-		fetcher();
-		setLoading(false);
-	}, [address, overwrite]);
+	const ownerPositionFees: OwnerPositionFees[] = useMemo(
+		() => (ownerLower ? updates.map((i) => ({ t: i.created, f: BigInt(i.feePaid) })) : []),
+		[ownerLower, updates]
+	);
+	const ownerPositionDebt: OwnerPositionDebt[] = useMemo(
+		() => (ownerLower ? (ownerReport?.debt ?? []).map((i) => ({ y: i.year, d: BigInt(i.debt) })) : []),
+		[ownerLower, ownerReport]
+	);
+	const ownerPositionValueLocked: OwnerPositionValueLocked[] = useMemo(
+		() => (ownerLower ? (ownerValueLocked ?? []).map((i) => ({ y: i.year, v: BigInt(i.value) })) : []),
+		[ownerLower, ownerValueLocked]
+	);
 
 	return (
 		<>

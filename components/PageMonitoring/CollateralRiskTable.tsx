@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
-import { useSelector } from "react-redux";
 import { useConnection, useReadContracts } from "wagmi";
 import { Address, erc20Abi, formatUnits, zeroAddress } from "viem";
 import { useRouter } from "next/navigation";
-import { RootState } from "../../redux/redux.store";
+import { usePositionIndex, usePrices } from "@data";
 import Table from "../Table";
 import TableBody from "../Table/TableBody";
 import TableHeadSearchable, { FilterOption } from "../Table/TableHeadSearchable";
@@ -19,7 +18,7 @@ import {
 	collateralMatchesCategories,
 	FormatType,
 } from "@utils";
-import { PositionQuery, PriceQueryObjectArray } from "@frankencoin/api";
+import { PositionQuery, PriceQuery } from "@frankencoin/api";
 
 const headers = ["Collateral", "Limit", "Risk Premium", "Reserve", "Min. Locked", "Expiration"];
 const FILTER_OPTIONS: FilterOption[] = ALL_CATEGORIES.map((c) => ({ label: c, value: c }));
@@ -36,7 +35,7 @@ interface RiskRow {
 	expiration: number; // unix seconds
 }
 
-function buildRiskRows(positionsByCollateral: PositionQuery[][], prices: PriceQueryObjectArray): RiskRow[] {
+function buildRiskRows(positionsByCollateral: PositionQuery[][], prices: Record<Address, PriceQuery>): RiskRow[] {
 	// group every open position under its original, so each original yields exactly one row
 	const groups = new Map<string, PositionQuery[]>();
 	for (const positions of positionsByCollateral) {
@@ -78,8 +77,8 @@ export default function CollateralRiskTable() {
 
 	const router = useRouter();
 	const { address: walletAddress } = useConnection();
-	const { openPositionsByCollateral } = useSelector((state: RootState) => state.positions);
-	const { coingecko } = useSelector((state: RootState) => state.prices);
+	const { openByCollateral: openPositionsByCollateral } = usePositionIndex();
+	const coingecko = usePrices();
 
 	const rows = useMemo(() => buildRiskRows(openPositionsByCollateral, coingecko), [openPositionsByCollateral, coingecko]);
 

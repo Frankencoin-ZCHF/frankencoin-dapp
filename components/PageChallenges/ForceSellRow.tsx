@@ -7,6 +7,7 @@ import { getForceSellAuctionEnd, getForceSellPrice } from "../../utils/forceSell
 import { useRouter as useNavigation } from "next/navigation";
 import AppButton from "@components/AppButton";
 import { useContractUrl } from "@hooks";
+import { useNow } from "../../data/auction";
 import AppBox from "@components/AppBox";
 
 interface Props {
@@ -17,12 +18,13 @@ interface Props {
 
 export default function ForceSellRow({ headers, tab, position }: Props) {
 	const navigate = useNavigation();
+	const now = useNow();
 	const url = useContractUrl(position.collateral || zeroAddress);
 
 	const priceDigits = 36 - position.collateralDecimals;
 	const auctionEndMs = getForceSellAuctionEnd(position) * 1000;
 
-	const currentPrice = getForceSellPrice(position);
+	const currentPrice = getForceSellPrice(position, now);
 	const currentPriceFormatted = formatUnits(currentPrice, priceDigits);
 
 	const balance = parseFloat(formatUnits(BigInt(position.collateralBalance), position.collateralDecimals));
@@ -31,12 +33,12 @@ export default function ForceSellRow({ headers, tab, position }: Props) {
 	let stateIdx: number = 0;
 	let stateTimeLeft: string = "";
 
-	if (Date.now() >= auctionEndMs) {
+	if (now >= auctionEndMs) {
 		stateIdx = 1;
 		stateTimeLeft = "-";
 	} else {
 		stateIdx = 0;
-		const diff: number = auctionEndMs - Date.now();
+		const diff: number = auctionEndMs - now;
 		const d: number = Math.floor(diff / 1000 / 60 / 60 / 24);
 		const h: number = Math.floor((diff / 1000 / 60 / 60 / 24 - d) * 24);
 		const m: number = Math.floor(diff / 1000 / 60 - d * 24 * 60 - h * 60);
@@ -65,7 +67,9 @@ export default function ForceSellRow({ headers, tab, position }: Props) {
 					<span className="mr-4 cursor-pointer" onClick={openExplorer}>
 						<TokenLogo currency={position.collateralSymbol} />
 					</span>
-					<span className={`col-span-2 text-md text-text-primary`}>{`${formatCurrency(balance)} ${position.collateralSymbol}`}</span>
+					<span className={`col-span-2 text-md text-text-primary`}>{`${formatCurrency(balance)} ${
+						position.collateralSymbol
+					}`}</span>
 				</div>
 
 				{/* mobile view */}
@@ -73,7 +77,9 @@ export default function ForceSellRow({ headers, tab, position }: Props) {
 					<div className="mr-4 cursor-pointer" onClick={openExplorer}>
 						<TokenLogo currency={position.collateralSymbol} />
 					</div>
-					<div className={`col-span-2 text-md text-text-primary font-semibold`}>{`${formatCurrency(balance)} ${position.collateralSymbol}`}</div>
+					<div className={`col-span-2 text-md text-text-primary font-semibold`}>{`${formatCurrency(balance)} ${
+						position.collateralSymbol
+					}`}</div>
 				</AppBox>
 			</div>
 

@@ -1,15 +1,17 @@
-import { PositionQuery, PriceQueryObjectArray } from "@frankencoin/api";
+import { PositionQuery, PriceQuery } from "@frankencoin/api";
+import { ADDRESS } from "@frankencoin/zchf";
+import { mainnet } from "viem/chains";
 import { Address } from "viem/accounts";
 import { formatUnits } from "viem";
 import { formatFloat, normalizeAddress } from "./format";
 import { DISCUSSIONS } from "./constant";
 
-export function calcOverviewStats(listByCollateral: PositionQuery[][], allPositions: PositionQuery[], prices: PriceQueryObjectArray) {
+export function calcOverviewStats(listByCollateral: PositionQuery[][], allPositions: PositionQuery[], prices: Record<Address, PriceQuery>) {
 	const stats = [];
 	for (let positions of listByCollateral) {
 		const original = positions.at(0) as PositionQuery;
 		const collateral = prices[normalizeAddress(original!.collateral)];
-		const mint = prices[normalizeAddress(original!.zchf)];
+		const mint = prices[normalizeAddress(ADDRESS[mainnet.id].frankencoin)];
 
 		if (!collateral || !mint) continue;
 
@@ -36,8 +38,8 @@ export function calcOverviewStats(listByCollateral: PositionQuery[][], allPositi
 		for (let pos of allOriginals) {
 			const orig = allPositions.find((p) => normalizeAddress(p.position) === normalizeAddress(pos));
 			if (!orig) continue;
-			limitForClones += BigInt(orig.limitForClones) / 10n ** BigInt(orig.zchfDecimals);
-			availableForClones += BigInt(orig.availableForClones) / 10n ** BigInt(orig.zchfDecimals);
+			limitForClones += BigInt(orig.limitForClones) / 10n ** 18n;
+			availableForClones += BigInt(orig.availableForClones) / 10n ** 18n;
 		}
 
 		if (!collateral.price.chf || !mint.price.chf) continue;

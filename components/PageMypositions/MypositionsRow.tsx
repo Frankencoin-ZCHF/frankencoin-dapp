@@ -1,8 +1,9 @@
 import { Address, formatUnits } from "viem";
 import TableRow from "../Table/TableRow";
-import { PositionQuery, ChallengesQueryItem } from "@frankencoin/api";
-import { RootState } from "../../redux/redux.store";
-import { useSelector } from "react-redux";
+import { PositionQuery, ChallengeQuery } from "@frankencoin/api";
+import { ADDRESS } from "@frankencoin/zchf";
+import { mainnet } from "viem/chains";
+import { useChallengesOf, usePrices } from "@data";
 import { formatCurrency, normalizeAddress } from "../../utils/format";
 import MyPositionsDisplayCollateral from "./MyPositionsDisplayCollateral";
 import { useRouter as useNavigate } from "next/navigation";
@@ -23,17 +24,16 @@ type ChallengeInfos = {
 	time2exp: number;
 	isQuick: boolean;
 	decline: number;
-	challenge: ChallengesQueryItem;
+	challenge: ChallengeQuery;
 };
 
 export default function MypositionsRow({ headers, tab, subHeaders, position }: Props) {
 	const navigate = useNavigate();
 
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
-	const challenges = useSelector((state: RootState) => state.challenges.positions);
-	const bids = useSelector((state: RootState) => state.bids.positions);
+	const prices = usePrices();
+	const positionChallenges = useChallengesOf({ position: position.position });
 	const collTokenPrice = prices[normalizeAddress(position.collateral)]?.price?.usd ?? 0;
-	const zchfPrice = prices[normalizeAddress(position.zchf)]?.price?.usd;
+	const zchfPrice = prices[normalizeAddress(ADDRESS[mainnet.id].frankencoin)]?.price?.usd;
 	// @dev: wait for the ZCHF price only. A collateral without a market price (e.g. a new token) is still owned and must be listed.
 	if (!zchfPrice) return null;
 	const hasMarketPrice = collTokenPrice > 0;
@@ -43,9 +43,9 @@ export default function MypositionsRow({ headers, tab, subHeaders, position }: P
 	const balance: number = parseInt(position.collateralBalance) / 10 ** position.collateralDecimals;
 	const balanceZCHF: number = (balance * collTokenPrice) / zchfPrice;
 
-	const loanZCHF: number = parseInt(position.minted) / 10 ** position.zchfDecimals;
+	const loanZCHF: number = parseInt(position.minted) / 10 ** 18;
 	const loanAvailableV1: number = parseFloat(formatUnits(position.version == 1 ? BigInt(position.availableForClones) : 0n, 18));
-	const loanAvailableV2: number = parseFloat(formatUnits(position.version == 2 ? BigInt(position.availableForMinting) : 0n, 18));
+	const loanAvailableV2: number = parseFloat(formatUnits(position.version == 2 ? BigInt(position.availableForMinting ?? 0) : 0n, 18));
 
 	const liquidationZCHF: number = parseInt(position.price) / 10 ** (36 - position.collateralDecimals);
 	const collateralCapacity: number = balance * liquidationZCHF - loanZCHF;
@@ -53,8 +53,7 @@ export default function MypositionsRow({ headers, tab, subHeaders, position }: P
 	const personalizedAvailableV2: number = Math.max(0, Math.min(loanAvailableV2, collateralCapacity));
 	const liquidationPct: number = (balanceZCHF / (liquidationZCHF * balance)) * 100;
 
-	const positionChallenges = challenges.map[normalizeAddress(position.position)] ?? [];
-	const positionChallengesActive = positionChallenges.filter((ch: ChallengesQueryItem) => ch.status == "Active") ?? [];
+	const positionChallengesActive = positionChallenges.filter((ch: ChallengeQuery) => ch.status == "Active");
 
 	const states: string[] = ["Closed", "Challenged", "New Request", "Cooldown", "Expiring Soon", "Expired", "Open"];
 	let stateIdx: number = states.length;

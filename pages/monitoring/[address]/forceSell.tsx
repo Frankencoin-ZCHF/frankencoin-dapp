@@ -6,8 +6,8 @@ import { normalizeAddress } from "@utils";
 
 import { readContract } from "wagmi/actions";
 import { WAGMI_CONFIG } from "../../../app.config";
-import { RootState } from "../../../redux/redux.store";
-import { useSelector } from "react-redux";
+import { queryClient, usePosition, usePrices } from "@data";
+import { useChallengesByPosition } from "../../../data/auction";
 import { useRouter as useNavigation } from "next/navigation";
 import { ADDRESS, MintingHubV2ABI } from "@frankencoin/zchf";
 import { mainnet } from "viem/chains";
@@ -28,11 +28,10 @@ export default function MonitoringForceSell() {
 
 	const chainId = mainnet.id;
 	const queryAddress: Address = (String(router.query.address) as Address) || zeroAddress;
-	const positions = useSelector((state: RootState) => state.positions.list.list);
-	const indexedPosition = positions.find((p) => normalizeAddress(p.position) === normalizeAddress(queryAddress));
+	const indexedPosition = usePosition(queryAddress);
 	const { position } = usePositionLive(indexedPosition);
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
-	const challengesPositions = useSelector((state: RootState) => state.challenges.positions);
+	const prices = usePrices();
+	const challengesPositions = useChallengesByPosition();
 
 	useEffect(() => {
 		if (position === undefined) return;
@@ -62,7 +61,7 @@ export default function MonitoringForceSell() {
 	const marketPrice = collateralPriceChf ? parseUnits(collateralPriceChf.toFixed(6), priceDigits) : undefined;
 
 	const now = Date.now();
-	const positionChallenges = challengesPositions.map[normalizeAddress(position.position)] ?? [];
+	const positionChallenges = challengesPositions[normalizeAddress(position.position)] ?? [];
 	const isChallenged = positionChallenges.some((ch) => ch.status === "Active");
 	const isCooldown = position.start * 1000 < now && position.cooldown > now;
 	const isExpired = now > position.expiration * 1000;
@@ -98,7 +97,14 @@ export default function MonitoringForceSell() {
 				<AppCard>
 					<div className="text-lg font-bold text-center">Automatically Triggered Auction at Expiration</div>
 					<ForceSellPriceChart position={position} auctionPrice={auctionPrice} marketPrice={marketPrice} />
-					<ForceSellAction position={position} auctionPrice={auctionPrice} onBidSuccess={() => setNavigating(true)} />
+					<ForceSellAction
+						position={position}
+						auctionPrice={auctionPrice}
+						onBidSuccess={() => {
+							queryClient.invalidateQueries({ queryKey: ["api", "positions"] });
+							setNavigating(true);
+						}}
+					/>
 				</AppCard>
 			</div>
 		</div>

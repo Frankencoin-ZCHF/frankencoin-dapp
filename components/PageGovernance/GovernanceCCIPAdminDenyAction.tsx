@@ -11,10 +11,10 @@ import GuardSupportedChain from "@components/Guards/GuardSupportedChain";
 import GuardQualifiedVoter from "@components/Guards/GuardQualifiedVoter";
 import { useQualifiedVotingSystem } from "@hooks";
 import { shortenString } from "@utils";
-import { ApiCCIPProposal } from "../../redux/slices/bridge.types";
+import { CcipProposal } from "@data";
 
 interface Props {
-	proposal: ApiCCIPProposal;
+	proposal: CcipProposal;
 	disabled?: boolean;
 }
 

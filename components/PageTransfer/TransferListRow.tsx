@@ -4,7 +4,7 @@ import TableRow from "@components/Table/TableRow";
 import { TransferReferenceQuery } from "@frankencoin/api";
 import { ChainId } from "@frankencoin/zchf";
 import { ContractUrl, formatCurrency, getChain, getChainByChainSelector, shortenAddress, shortenStringAdjust, TxUrl } from "@utils";
-import { formatUnits, Hash } from "viem";
+import { Address, formatUnits, Hash } from "viem";
 
 interface Props {
 	headers: string[];
@@ -28,12 +28,22 @@ export default function TransferListRow({ headers, tab, item }: Props) {
 
 				<div className="flex items-center justify-end gap-2">
 					<ChainLogo chain={sourceChain.name} size={4} />
-					<AppLink className="" label={shortenAddress(item.from)} href={ContractUrl(item.from, sourceChain)} external={true} />
+					<AppLink
+						className=""
+						label={shortenAddress(item.from as Address)}
+						href={ContractUrl(item.from as Address, sourceChain)}
+						external={true}
+					/>
 				</div>
 
 				<div className="flex items-center justify-end gap-2">
 					<ChainLogo chain={targetChain.name} size={4} />
-					<AppLink className="" label={shortenAddress(item.to)} href={ContractUrl(item.to, targetChain)} external={true} />
+					<AppLink
+						className=""
+						label={shortenAddress(item.to as Address)}
+						href={ContractUrl(item.to as Address, targetChain)}
+						external={true}
+					/>
 				</div>
 
 				<div className="flex flex-col">{shortenStringAdjust(item.reference, 8)}</div>

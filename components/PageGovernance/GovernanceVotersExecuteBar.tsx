@@ -7,7 +7,7 @@ import DisplayLabel from "@components/DisplayLabel";
 import GuardSupportedChain from "@components/Guards/GuardSupportedChain";
 import { renderErrorTxToastDecode, TxToast } from "@components/TxToast";
 import { formatCurrency, FormatType } from "../../utils/format";
-import { VotingSystem } from "@hooks";
+import { VotingSystem } from "@data";
 import { ADDRESS, EquityABI, FCSABI } from "@frankencoin/zchf";
 import { Address, formatUnits } from "viem";
 import { mainnet } from "viem/chains";
@@ -78,7 +78,9 @@ export default function GovernanceVotersExecuteBar({
 		<AppCard className="p-4 flex flex-wrap items-center justify-between gap-4">
 			<div className="flex flex-wrap gap-6">
 				<DisplayLabel label={`${selectedCount} address${selectedCount !== 1 ? "es" : ""} selected`}>
-					<div className="font-semibold">{formatCurrency(formatUnits(accumulatedVotes, 18), 2, 2, FormatType.symbol)} accumulated votes</div>
+					<div className="font-semibold">
+						{formatCurrency(formatUnits(accumulatedVotes, 18), 2, 2, FormatType.symbol)} accumulated votes
+					</div>
 				</DisplayLabel>
 				<DisplayLabel label="Your budget">
 					<div className="font-semibold">{formatCurrency(formatUnits(myVotes, 18), 2, 2, FormatType.symbol)} votes</div>

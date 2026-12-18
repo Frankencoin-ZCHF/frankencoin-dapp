@@ -1,8 +1,9 @@
 import { Address, formatUnits, parseEther, zeroAddress } from "viem";
 import TableRow from "../Table/TableRow";
-import { BidsQueryType, ChallengesId, ChallengesQueryItem } from "@frankencoin/api";
-import { RootState } from "../../redux/redux.store";
-import { useSelector } from "react-redux";
+import { ChallengeQuery } from "@frankencoin/api";
+import { ADDRESS } from "@frankencoin/zchf";
+import { mainnet } from "viem/chains";
+import { useBids, usePositionIndex, usePrices } from "@data";
 import TokenLogo from "@components/TokenLogo";
 import { formatCurrency, normalizeAddress } from "../../utils/format";
 import { useContractUrl } from "@hooks";
@@ -14,20 +15,20 @@ import { TxUrl } from "@utils";
 interface Props {
 	headers: string[];
 	tab: string;
-	challenge: ChallengesQueryItem;
+	challenge: ChallengeQuery;
 }
 
 export default function MyPositionsChallengesRow({ headers, tab, challenge }: Props) {
-	const positions = useSelector((state: RootState) => state.positions.mapping);
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
-	const bids = useSelector((state: RootState) => state.bids.challenges.map[challenge.id] || []);
+	const { byAddress: positions } = usePositionIndex();
+	const prices = usePrices();
+	const bids = useBids({ position: challenge.position, number: challenge.number });
 
-	const position = positions.map[normalizeAddress(challenge.position)];
-	const url = useContractUrl(position.collateral || zeroAddress);
+	const position = positions[normalizeAddress(challenge.position)];
+	const url = useContractUrl(position?.collateral || zeroAddress);
 	if (!position) return null;
 
 	const collTokenPrice = prices[normalizeAddress(position.collateral)]?.price?.usd;
-	const zchfPrice = prices[normalizeAddress(position.zchf)]?.price?.usd;
+	const zchfPrice = prices[normalizeAddress(ADDRESS[mainnet.id].frankencoin)]?.price?.usd;
 	if (!collTokenPrice || !zchfPrice) return null;
 
 	const start: number = parseInt(challenge.start.toString()) * 1000; // timestap
@@ -60,8 +61,8 @@ export default function MyPositionsChallengesRow({ headers, tab, challenge }: Pr
 
 	const succeededRatio: number = succeededSize / challengeSize;
 
-	const allProceeds = bids.reduce((a, b) => (b.bidType == BidsQueryType.Averted ? a + parseFloat(formatUnits(b.bid, 18)) : a), 0);
-	const allRewards = bids.reduce((a, b) => (b.bidType == BidsQueryType.Succeeded ? a + parseFloat(formatUnits(b.bid, 18)) * 0.02 : a), 0);
+	const allProceeds = bids.reduce((a, b) => (b.bidType == "Averted" ? a + parseFloat(formatUnits(BigInt(b.bid), 18)) : a), 0);
+	const allRewards = bids.reduce((a, b) => (b.bidType == "Succeeded" ? a + parseFloat(formatUnits(BigInt(b.bid), 18)) * 0.02 : a), 0);
 
 	const openExplorer = (e: any) => {
 		e.preventDefault();

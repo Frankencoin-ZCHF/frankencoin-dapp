@@ -2,7 +2,7 @@ import Table from "@components/Table";
 import TableBody from "@components/Table/TableBody";
 import TableHeader from "@components/Table/TableHead";
 import TableRowEmpty from "@components/Table/TableRowEmpty";
-import { EquityTrade } from "@hooks";
+import { EquityTrade } from "@data";
 import { useEffect, useState } from "react";
 import EquityTradesRow from "./EquityTradesRow";
 
@@ -40,7 +40,9 @@ export default function EquityTradesTable({ trades }: Props) {
 				{list.length === 0 ? (
 					<TableRowEmpty>{"No trades yet."}</TableRowEmpty>
 				) : (
-					list.map((r, idx) => <EquityTradesRow headers={headers} tab={tab} key={`EquityTradesRow_${idx}_${r.txHash}`} item={r} />)
+					list.map((r, idx) => (
+						<EquityTradesRow headers={headers} tab={tab} key={`EquityTradesRow_${idx}_${r.txHash}`} item={r} />
+					))
 				)}
 			</TableBody>
 		</Table>

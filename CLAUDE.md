@@ -6,16 +6,16 @@ Frontend for the Frankencoin protocol — a decentralized, collateral-backed sta
 
 -   **Framework**: Next.js 14 with TypeScript (Pages Router — not App Router)
 -   **Styling**: TailwindCSS + Flowbite components
--   **State Management**: Redux Toolkit
+-   **State / data**: TanStack Query, one `QueryClient` (`data/queryClient.ts`) shared with wagmi. No Redux
 -   **Web3**: wagmi v2 + viem for wallet connections and contract interactions
--   **Data**: Apollo Client for GraphQL, Axios for REST APIs
+-   **Data**: `fetch` against the Frankencoin API (REST) and the Ponder indexer (GraphQL), all through `data/`
 
 ## Project Structure
 
 -   `pages/` - Route pages: index, equity, savings, swap, transfer, report, components, monitoring
 -   `components/` - React components organized by feature; shared/general components live at the root level
 -   `hooks/` - Custom React hooks for data fetching and Web3 interactions
--   `redux/` - Redux store configuration and slices
+-   `data/` - The data layer: typed queries and hooks (`@data`). The only place that talks to the API and the indexer
 -   `utils/` - Utility functions: `format.ts`, `math.ts`, `helpers.ts`, `constant.ts`, `collateralCategories.ts`
 -   `public/coin/` - Token logo assets
 -   `app.config.ts` - Environment configuration
@@ -67,3 +67,12 @@ Copy `.env.example` to `.env.local` and configure:
 
 -   `main` branch → app.frankencoin.com
 -   `...` branch → app.test.frankencoin.com
+
+## Data layer (`data/`, import from `@data`)
+
+-   One cache: the `QueryClient`. Never fetch in components or keep server data in local state or a second store.
+-   One module per domain (`positions`, `challenges`, `prices`, `ecosystem`, `savings`, `analytics`, `ponder`, ...), each exporting `queryOptions` (for prefetch/invalidate) and hooks that return stable empty defaults while loading.
+-   `meta: { live: true }` marks chain-dependent datasets. `LiveSync` refetches them every 10 mainnet blocks. After a transaction call `queryClient.invalidateQueries({ queryKey: ["api", ...] })`.
+-   `DataGate` loads the core datasets at start and shows the loading screen (15 s cap).
+-   Clock-dependent values (auction price/phase, expiry) are computed at render (`auctionState`), not taken from the API.
+-   API types come from `@frankencoin/api` (v0.5, from `api` branch `refactor/v2-architecture`; locally via `yarn link`).

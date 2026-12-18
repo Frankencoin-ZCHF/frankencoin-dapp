@@ -5,9 +5,8 @@ import { decodeBigIntCall, normalizeAddress } from "@utils";
 import { Address, erc20Abi, formatUnits, parseUnits, zeroAddress } from "viem";
 import { ADDRESS, StablecoinBridgeV2ABI } from "@frankencoin/zchf";
 import { mainnet } from "viem/chains";
-import { useSelector } from "react-redux";
-import { RootState } from "../redux/redux.store";
-import { PositionQuery, PositionQueryV2, PriceQuery } from "@frankencoin/api";
+import { usePrices } from "@data";
+import { PositionQuery, PriceQuery } from "@frankencoin/api";
 import { type BridgeAbi, type CollateralOverviewStat, type SwapVCHFStatsReturn } from "./useSwapVCHFStats";
 
 const CHFAU_DECIMALS = 6;
@@ -17,7 +16,7 @@ export const useSwapCHFAUStats = (): SwapVCHFStatsReturn => {
 	const chainId = mainnet.id;
 	const { address } = useConnection();
 	const account = address || "0x0";
-	const { coingecko } = useSelector((state: RootState) => state.prices);
+	const coingecko = usePrices();
 
 	const other = ADDRESS[chainId].chfauToken;
 	const bridge = ADDRESS[chainId].stablecoinBridgeCHFAU;
@@ -66,11 +65,11 @@ export const useSwapCHFAUStats = (): SwapVCHFStatsReturn => {
 	// price: liquidation price = 1:1, expressed with PRICE_DIGIT = 36 - CHFAU_DECIMALS trailing zeros
 	const priceStr = String(parseUnits("1", PRICE_DIGIT));
 
-	const asBorrowPosition: PositionQueryV2 = {
+	const asBorrowPosition: PositionQuery = {
+		chainId,
 		version: 2,
 		position: bridge as Address,
 		owner: zeroAddress,
-		zchf: zchfAddress,
 		collateral: chfauAddress,
 		price: priceStr,
 		created: 0,
@@ -78,6 +77,7 @@ export const useSwapCHFAUStats = (): SwapVCHFStatsReturn => {
 		isClone: false,
 		denied: false,
 		denyDate: 0,
+		updated: 0,
 		closed: false,
 		original: bridge as Address,
 		parent: bridge as Address,
@@ -89,9 +89,6 @@ export const useSwapCHFAUStats = (): SwapVCHFStatsReturn => {
 		cooldown: 0,
 		expiration: Number(bridgeHorizon),
 		challengePeriod: 0,
-		zchfName: "Frankencoin",
-		zchfSymbol: "ZCHF",
-		zchfDecimals: 18,
 		collateralName: "Allunity Swiss Franc",
 		collateralSymbol: "CHFAU",
 		collateralDecimals: CHFAU_DECIMALS,

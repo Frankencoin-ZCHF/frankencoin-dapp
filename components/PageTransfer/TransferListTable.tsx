@@ -9,8 +9,9 @@ import AddressInput from "@components/Input/AddressInput";
 import DateInput from "@components/Input/DateInput";
 import { Address, isAddress } from "viem";
 import { useConnection } from "wagmi";
-import { FRANKENCOIN_API_CLIENT } from "../../app.config";
-import { ApiTransferReferenceList, TransferReferenceQuery } from "@frankencoin/api";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { addr, EMPTY_ARRAY, transferReferencesQuery, TransferReferenceFilter } from "@data";
+import { TransferReferenceQuery } from "@frankencoin/api";
 import { shortenAddress } from "@utils";
 
 const RESET_DATE = new Date(new Date().getUTCFullYear().toString());
@@ -19,7 +20,6 @@ export default function TransferListTable() {
 	const headers: string[] = ["Date", "Sender", "Recipient", "Reference", "Amount"];
 	const [tab, setTab] = useState<string>(headers[0]);
 	const [reverse, setReverse] = useState<boolean>(false);
-	const [fetchedList, setFetchedList] = useState<TransferReferenceQuery[]>([]);
 	const [list, setList] = useState<TransferReferenceQuery[]>([]);
 
 	const { address } = useConnection();
@@ -29,47 +29,22 @@ export default function TransferListTable() {
 	const [start, setStart] = useState<Date>(RESET_DATE);
 	const [end, setEnd] = useState<Date | string>("Today");
 
-	useEffect(() => {
-		// load all, if non is selected.
-		if (sender.length == 0 && recipient.length == 0) {
-			const fetcher = async () => {
-				const data = await FRANKENCOIN_API_CLIENT.get<ApiTransferReferenceList>(`/transfer/reference/list`);
-				if (reference.length == 0) {
-					setFetchedList(data.data.list);
-				} else {
-					setFetchedList(data.data.list.filter((i) => i.reference == reference));
-				}
-			};
+	// without sender and recipient, the whole list is shown (the date range only applies to a filtered search)
+	const unfiltered = sender.length == 0 && recipient.length == 0;
+	const valid = unfiltered || ((sender.length == 0 || isAddress(sender)) && (recipient.length == 0 || isAddress(recipient)));
 
-			fetcher();
-			return;
-		}
+	const filter: TransferReferenceFilter = {};
+	if (recipient.length > 0 && isAddress(recipient)) filter.to = addr(recipient);
+	if (sender.length > 0 && isAddress(sender)) filter.from = addr(sender);
+	if (reference.length > 0) filter.reference = reference;
+	if (!unfiltered) {
+		filter.start = Math.floor(start.getTime() / 1000);
+		// @dev: the API end is exclusive, the picked day is inclusive
+		if (typeof end != "string") filter.end = Math.floor(end.getTime() / 1000) + 24 * 60 * 60;
+	}
 
-		// guard for address validation
-		if ((sender.length > 0 && !isAddress(sender)) || (recipient.length > 0 && !isAddress(recipient))) return;
-
-		const fetcher = async () => {
-			const params: Record<string, string | number> = {};
-
-			if (recipient.length > 0) params.to = recipient;
-			if (sender.length > 0) params.from = sender;
-
-			if (reference.length > 0) params.reference = reference;
-			if (typeof end != "string") params.end = end.toISOString();
-			params.start = start.toISOString();
-
-			const data = await FRANKENCOIN_API_CLIENT.get<TransferReferenceQuery[]>(
-				`/transfer/reference/history/by/${sender.length > 0 ? "from" : "to"}/${sender.length > 0 ? sender : recipient}`,
-				{
-					params,
-				}
-			);
-
-			setFetchedList(data.data);
-		};
-
-		fetcher();
-	}, [sender, recipient, reference, start, end]);
+	const { data } = useQuery({ ...transferReferencesQuery(filter, valid), placeholderData: keepPreviousData });
+	const fetchedList = data ?? EMPTY_ARRAY;
 
 	const sorted: TransferReferenceQuery[] = sortFunction({ list: fetchedList, headers, tab, reverse });
 

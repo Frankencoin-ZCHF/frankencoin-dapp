@@ -2,7 +2,7 @@ import { ADDRESS, BridgedGovernanceABI, BridgedVotesABI, EquityABI, MainnetVotes
 import { useReadContracts } from "wagmi";
 import { Address, zeroAddress } from "viem";
 import { mainnet } from "viem/chains";
-import { VotingSystem } from "./useDelegationQuery";
+import { VotingSystem } from "@data";
 
 export type VotesSynced = {
 	syncedVotes: bigint;

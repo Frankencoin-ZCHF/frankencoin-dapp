@@ -2,10 +2,9 @@ import TableHeader from "../Table/TableHead";
 import TableBody from "../Table/TableBody";
 import Table from "../Table";
 import TableRowEmpty from "../Table/TableRowEmpty";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
 import { useEffect, useState } from "react";
 import { SavingsBalance } from "@frankencoin/api";
+import { useSavingsRanking } from "@data";
 import SavingsRankedBalancesRow from "./SavingsRankedBalancesRow";
 
 export default function SavingsRankedBalancesTable() {
@@ -14,7 +13,7 @@ export default function SavingsRankedBalancesTable() {
 	const [reverse, setReverse] = useState<boolean>(false);
 	const [list, setList] = useState<SavingsBalance[]>([]);
 
-	const ranked = useSelector((state: RootState) => state.savings.savingsRanked);
+	const ranked = useSavingsRanking();
 
 	const sorted: SavingsBalance[] = sortFunction({ list: ranked, headers, tab, reverse }).slice(0, 10);
 

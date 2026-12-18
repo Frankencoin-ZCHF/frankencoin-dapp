@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { waitForTransactionReceipt, writeContract, readContract } from "wagmi/actions";
 import { WAGMI_CONFIG } from "../../app.config";
 import { ADDRESS, ChainSide, EquityABI, LeadrateSenderABI, SavingsABI } from "@frankencoin/zchf";
-import { LeadrateProposedOpen } from "@frankencoin/api";
+import { LeadrateModule, LeadrateProposedQuery } from "@frankencoin/api";
 import AppButton from "@components/AppButton";
 import { toast } from "react-toastify";
 import { renderErrorTxToast, renderErrorTxToastDecode, TxToast } from "@components/TxToast";
@@ -15,6 +15,30 @@ import { mainnet } from "viem/chains";
 import GuardSupportedChain from "@components/Guards/GuardSupportedChain";
 import { useConnection } from "wagmi";
 import { useDelegationHelpers } from "@hooks";
+
+/** An open lead rate proposal of a savings module, flattened out of `LeadrateModule`. */
+export type LeadrateProposedOpen = {
+	details: LeadrateProposedQuery;
+	currentRate: number;
+	nextRate: number;
+	nextChange: number;
+	isProposal: boolean;
+	isPending: boolean;
+	isSynced: boolean;
+};
+
+export const toOpenProposal = (m: LeadrateModule): LeadrateProposedOpen => {
+	const proposal = m.proposal as LeadrateProposedQuery;
+	return {
+		details: proposal,
+		currentRate: m.rate.approvedRate,
+		nextRate: proposal.nextRate,
+		nextChange: proposal.nextChange,
+		isProposal: m.isProposal,
+		isPending: m.isPending,
+		isSynced: m.isSynced,
+	};
+};
 
 const MintModule = normalizeAddress(ADDRESS[mainnet.id].savingsV2);
 const SaveModule = normalizeAddress(ADDRESS[mainnet.id].savingsReferral);
@@ -149,7 +173,7 @@ export default function GovernanceLeadrateRow({ headers, tab, proposal }: Props)
 			setDenying(true);
 
 			const writeHash = await writeContract(WAGMI_CONFIG, {
-				address: proposal.details.module,
+				address: proposal.details.module as Address,
 				chainId: chainId,
 				abi: SavingsABI,
 				functionName: "proposeChange",
@@ -196,7 +220,7 @@ export default function GovernanceLeadrateRow({ headers, tab, proposal }: Props)
 			setApplying(true);
 
 			const writeHash = await writeContract(WAGMI_CONFIG, {
-				address: proposal.details.module,
+				address: proposal.details.module as Address,
 				chainId: chainId,
 				abi: SavingsABI,
 				functionName: "applyChange",
@@ -393,8 +417,8 @@ export default function GovernanceLeadrateRow({ headers, tab, proposal }: Props)
 
 				<div className="flex flex-col">
 					<AppLink
-						label={shortenAddress(proposal.details.proposer)}
-						href={ContractUrl(proposal.details.proposer)}
+						label={shortenAddress(proposal.details.proposer as Address)}
+						href={ContractUrl(proposal.details.proposer as Address)}
 						external={true}
 						className=""
 					/>
@@ -403,7 +427,7 @@ export default function GovernanceLeadrateRow({ headers, tab, proposal }: Props)
 				<div className="flex flex-col">
 					<AppLink
 						label={normalizeAddress(proposal.details.module) === MintModule ? "Mint" : "Save"}
-						href={ContractUrl(proposal.details.module)}
+						href={ContractUrl(proposal.details.module as Address)}
 						external={true}
 						className=""
 					/>

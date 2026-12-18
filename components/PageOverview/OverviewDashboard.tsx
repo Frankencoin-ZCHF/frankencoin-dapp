@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { ReactNode, useState } from "react";
-import { useSelector } from "react-redux";
 import { useConnection } from "wagmi";
 import { formatUnits, zeroAddress } from "viem";
 import { mainnet } from "viem/chains";
 import { ADDRESS } from "@frankencoin/zchf";
 import AppCard from "@components/AppCard";
 import BuyZchf from "@components/BuyZchf";
-import { RootState } from "../../redux/redux.store";
-import { formatCurrency, normalizeAddress } from "@utils";
+import { formatCurrency } from "@utils";
+import { addr, useCollateralStats, useFpsInfo, useFrankencoinInfo, usePositionIndex, usePrices, useSavingsInfo } from "@data";
 import { track, useBackingHistory, useCalcData, useFCSStats, useOwnedPositions, useSavingsAccounts, useZchfWalletBalance } from "@hooks";
 import AppTitle from "@components/AppTitle";
 import { CHART_BLUE, CHART_GREEN, CollateralBars, Legend, TimeChart, YearBars, shortAmount as short } from "./OverviewChart";
@@ -133,14 +132,16 @@ export default function OverviewDashboard() {
 	const dash = isConnected ? undefined : "—";
 
 	// protocol
-	const { status, totalInterest, totalBalance } = useSelector((state: RootState) => state.savings.savingsInfo);
-	const saveRatePPM = status?.[mainnet.id]?.[normalizeAddress(ADDRESS[mainnet.id].savingsReferral)]?.rate ?? 0;
+	const savingsInfo = useSavingsInfo();
+	const saveRatePPM =
+		savingsInfo?.modules.find((m) => m.chainId === mainnet.id && m.module === addr(ADDRESS[mainnet.id].savingsReferral))?.rate ?? 0;
 	const saveRate = saveRatePPM / 1_000_000;
-	const paidOut = typeof totalInterest == "number" ? totalInterest : 0;
-	const totalSaved = typeof totalBalance == "number" ? totalBalance : 0;
-	const supply = useSelector((state: RootState) => state.ecosystem.frankencoinInfo?.token?.supply ?? 0);
-	const collateralChf = useSelector((state: RootState) => state.ecosystem.collateralStats?.totalValueLocked?.chf ?? 0);
-	const fpsInfo = useSelector((state: RootState) => state.ecosystem.fpsInfo);
+	const paidOut = savingsInfo ? num(BigInt(savingsInfo.totalInterest)) : 0;
+	const totalSaved = savingsInfo ? num(BigInt(savingsInfo.totalBalance)) : 0;
+	const supply = useFrankencoinInfo()?.token.supply ?? 0;
+	const collateralStats = useCollateralStats();
+	const collateralChf = collateralStats?.totalValueLocked?.chf ?? 0;
+	const fpsInfo = useFpsInfo();
 	const { data: calc } = useCalcData();
 	const roeAll = calc?.current.roeAll ?? null;
 	const roe12m = calc?.current.roe12m ?? null;
@@ -156,9 +157,9 @@ export default function OverviewDashboard() {
 	const yearly = accounts.reduce((s, a) => s + a.yearlyInterest, 0n);
 
 	// borrowing: open positions with debt, across the protocol and for this owner
-	const positions = useSelector((state: RootState) => state.positions.list.list);
+	const { all: positions } = usePositionIndex();
 	const owned = useOwnedPositions();
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
+	const prices = usePrices();
 	const weighted = (list: typeof positions) => {
 		const minted = list.reduce((s, p) => s + BigInt(p.minted), 0n);
 		const rate =
@@ -170,7 +171,7 @@ export default function OverviewDashboard() {
 	const mine = owned.filter((p) => !p.closed && !p.denied && BigInt(p.minted) > 0n);
 	const my = weighted(mine);
 	const myCollateral = mine.reduce((s, p) => {
-		const price = prices?.[normalizeAddress(p.collateral)]?.price?.chf;
+		const price = prices[addr(p.collateral)]?.price?.chf;
 		return price ? s + Number(formatUnits(BigInt(p.collateralBalance), p.collateralDecimals)) * price : s;
 	}, 0);
 	// lowest interest among positions that can be borrowed from right now
@@ -205,8 +206,7 @@ export default function OverviewDashboard() {
 	// what the wallet's idle ZCHF would earn in a year if it were saved, null when there is none
 	const missedYearly = zchf.total > 0n && saveRate ? num(zchf.total) * saveRate : null;
 	const backingRatio = lastBacking ? lastBacking.collateral / lastBacking.supply : null;
-	const collateralMap = useSelector((state: RootState) => state.ecosystem.collateralStats?.map ?? {});
-	const collaterals = Object.values(collateralMap)
+	const collaterals = (collateralStats?.collaterals ?? [])
 		.map((c) => ({ symbol: c.symbol, collateral: c.totalValueLocked?.chf ?? 0, minted: c.totalMinted ?? 0 }))
 		.filter((c) => c.collateral > 0 && c.minted > 0)
 		.sort((a, b) => b.collateral - a.collateral)

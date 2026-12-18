@@ -1,4 +1,4 @@
-import { useDelegationQuery, VotingSystem } from "@hooks";
+import { useDelegations, VotingSystem } from "@data";
 import { normalizeAddress } from "@utils";
 import { Address, zeroAddress } from "viem";
 
@@ -29,7 +29,7 @@ export const collectHelpers = (address: Address, delegatees: DelegateeMap): Addr
 export const computeSupporterCount = (address: Address, delegatees: DelegateeMap): number => collectHelpers(address, delegatees).length;
 
 export const useDelegationHelpers = (sender: Address | undefined = zeroAddress, system: VotingSystem = "fps"): Delegationhelpers => {
-	const { delegatees } = useDelegationQuery(system);
+	const { delegatees } = useDelegations(system);
 	sender = normalizeAddress(sender);
 
 	if (sender == zeroAddress)

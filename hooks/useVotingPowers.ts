@@ -1,6 +1,5 @@
 import { useConnection, useReadContracts } from "wagmi";
-import { useFPSHolders } from "./useFPSHolders";
-import { useDelegationQuery, VotingSystem } from "./useDelegationQuery";
+import { useDelegations, useTokenHolders, VotingSystem } from "@data";
 import { collectHelpers } from "./useDelegationHelpers";
 import { decodeBigIntCall, normalizeAddress } from "../utils/format";
 import { ADDRESS, EquityABI, FCSABI } from "@frankencoin/zchf";
@@ -20,7 +19,7 @@ export type VoteDataQuote = {
 
 // Raw FCS vote/balance reads go straight to the FCS token (AccumulatingVotesToken exposes the same
 // votes/holdingDuration/balanceOf/totalVotes shape as Equity) — only the *delegation graph* lives
-// elsewhere, on MainnetVotes (see useDelegationQuery).
+// elsewhere, on MainnetVotes (see useDelegations).
 const VOTING_SYSTEM_CONTRACT = {
 	fps: { address: ADDRESS[mainnet.id].equity, abi: EquityABI },
 	fcs: { address: ADDRESS[mainnet.id].fcs, abi: FCSABI },
@@ -31,8 +30,8 @@ export const useVotingPowers = (system: VotingSystem = "fps") => {
 	const { address: tokenAddress, abi } = VOTING_SYSTEM_CONTRACT[system];
 	const votingContract = { address: tokenAddress, chainId: mainnet.id, abi } as const;
 
-	const { holders } = useFPSHolders(tokenAddress);
-	const { allOwners, allDelegatees, delegatees } = useDelegationQuery(system);
+	const { holders } = useTokenHolders(tokenAddress);
+	const { allOwners, allDelegatees, delegatees } = useDelegations(system);
 
 	// Deduplicated address list: connected wallet + FPS holders + delegation owners + delegatees
 	const seen = new Set<Address>();

@@ -4,7 +4,8 @@ import { useConnection, useChainId, useReadContracts } from "wagmi";
 import { Address, isAddress, zeroAddress } from "viem";
 import { mainnet } from "viem/chains";
 import { ADDRESS, EquityABI, MainnetVotesABI } from "@frankencoin/zchf";
-import { useDelegationQuery, useDelegationHelpers, useVotesSynced, VotingSystem } from "@hooks";
+import { useDelegationHelpers, useVotesSynced } from "@hooks";
+import { useDelegations, VotingSystem } from "@data";
 import { formatCurrency, normalizeAddress, shortenAddress } from "@utils";
 import AddressInput from "@components/Input/AddressInput";
 import ChainSyncedVotes from "@components/Input/ChainSyncedVotes";
@@ -32,7 +33,7 @@ export default function GovernanceDelegation({ system = "fps" }: Props) {
 			: { address: ADDRESS[mainnet.id].equity, abi: EquityABI };
 
 	// delegation graph
-	const delegationData = useDelegationQuery(system);
+	const delegationData = useDelegations(system);
 	const myDelegatedTo: Address = (delegationData.owners[normalizeAddress(myAddress)] ?? zeroAddress) as Address;
 
 	// helpers (supporters) for sync and display
@@ -145,8 +146,8 @@ export default function GovernanceDelegation({ system = "fps" }: Props) {
 
 				{/* Note */}
 				<div className="text-text-secondary text-sm mt-auto">
-					Your voting power is that of your own address plus all your supporters and their supporters recursively.
-					Supporting others does not reduce your own votes.{" "}
+					Your voting power is that of your own address plus all your supporters and their supporters recursively. Supporting
+					others does not reduce your own votes.{" "}
 				</div>
 			</AppCard>
 

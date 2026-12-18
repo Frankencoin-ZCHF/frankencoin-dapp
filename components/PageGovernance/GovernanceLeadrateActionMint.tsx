@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useConnection } from "wagmi";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
+import { useLeadrateModule } from "@data";
 import { WAGMI_CONFIG } from "../../app.config";
 import { waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { ADDRESS, EquityABI, InterestGovernanceABI, SavingsABI } from "@frankencoin/zchf";
@@ -37,19 +36,17 @@ function calcOverflowWarning(rate: number, created: number): string | null {
 export default function GovernanceLeadrateActionMint() {
 	const account = useConnection();
 	const { system, helpers } = useQualifiedVotingSystem(account.address);
-	const rate = useSelector((state: RootState) => state.savings.leadrateRate.rate[mainnet.id]);
-
-	const current = rate[Module];
-	const [newRate, setNewRate] = useState<bigint>(BigInt(current.approvedRate));
+	const current = useLeadrateModule(mainnet.id, Module)?.rate;
+	const [newRate, setNewRate] = useState<bigint>(BigInt(current?.approvedRate ?? 0));
 	const [isHandling, setHandling] = useState(false);
 	const [isHidden, setHidden] = useState(false);
 	const [isDisabled, setDisabled] = useState(true);
 
 	useEffect(() => {
-		setDisabled(newRate === BigInt(rate[Module].approvedRate));
-	}, [newRate, rate]);
+		setDisabled(newRate === BigInt(current?.approvedRate ?? 0));
+	}, [newRate, current]);
 
-	const overflowWarning = calcOverflowWarning(current.approvedRate, current.created);
+	const overflowWarning = current ? calcOverflowWarning(current.approvedRate, current.created) : null;
 
 	const handleOnClick = async (e: any) => {
 		e.preventDefault();
@@ -76,7 +73,7 @@ export default function GovernanceLeadrateActionMint() {
 							args: [parseInt(String(newRate)), helpers],
 					  });
 			const toastContent = [
-				{ title: "From: ", value: `${formatCurrency(current.approvedRate / 10000)}%` },
+				{ title: "From: ", value: `${formatCurrency((current?.approvedRate ?? 0) / 10000)}%` },
 				{ title: "Proposing to: ", value: `${formatCurrency(parseInt(String(newRate)) / 10000)}%` },
 				{ title: "Transaction: ", hash: writeHash },
 			];

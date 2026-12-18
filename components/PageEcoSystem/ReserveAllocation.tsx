@@ -1,15 +1,14 @@
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
 import AppCard from "../AppCard";
 import { formatUnits, parseEther } from "viem";
 import dynamic from "next/dynamic";
+import { useFpsInfo, usePositionIndex } from "@data";
 import { formatCurrency, FormatType, sanitizeChartLabel } from "../../utils/format";
 import { colors } from "../../utils/constant";
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
 export default function ReserveAllocation() {
-	const { openPositions } = useSelector((state: RootState) => state.positions);
-	const { fpsInfo } = useSelector((state: RootState) => state.ecosystem);
+	const { open: openPositions } = usePositionIndex();
+	const fpsInfo = useFpsInfo();
 
 	// Aggregate collateral
 	const byCollateral = new Map<string, bigint>();
@@ -19,7 +18,7 @@ export default function ReserveAllocation() {
 	});
 
 	// Aggregate swap bridges
-	byCollateral.set("Equity", parseEther(fpsInfo.reserve.equity.toString()));
+	byCollateral.set("Equity", parseEther((fpsInfo?.reserve.equity ?? 0).toString()));
 
 	const MAX_ITEMS = 10;
 
@@ -35,7 +34,7 @@ export default function ReserveAllocation() {
 						label: "Others",
 						value: sorted.slice(MAX_ITEMS - 1).reduce((a, b) => a + b.value, 0n),
 					},
-				]
+			  ]
 			: sorted;
 
 	const labels = mapping.map((m) => m.label);

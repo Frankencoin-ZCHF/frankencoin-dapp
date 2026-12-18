@@ -1,9 +1,10 @@
 import TableRowSearchable from "../Table/TableRowSearchable";
-import { RootState } from "../../redux/redux.store";
-import { useSelector } from "react-redux";
 import { useRouter as useNavigation } from "next/navigation";
 import { formatCurrency, FormatType, normalizeAddress } from "../../utils/format";
-import { PositionQueryV2 } from "@frankencoin/api";
+import { PositionQuery } from "@frankencoin/api";
+import { ADDRESS } from "@frankencoin/zchf";
+import { mainnet } from "viem/chains";
+import { usePrices } from "@data";
 import DisplayCollateralBorrowTable from "./DisplayCollateralBorrowTable";
 import AppBox from "@components/AppBox";
 import { formatUnits } from "viem";
@@ -13,7 +14,7 @@ import AppButton from "@components/AppButton";
 interface Props {
 	headers: string[];
 	tab: string;
-	position: PositionQueryV2;
+	position: PositionQuery;
 	bridgeStats?: SwapVCHFStatsReturn;
 	hideMyWallet?: boolean;
 	walletBalance?: Record<string, bigint>;
@@ -22,9 +23,9 @@ interface Props {
 export default function BorrowRow({ headers, tab, position, bridgeStats, hideMyWallet, walletBalance }: Props) {
 	const navigate = useNavigation();
 
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
+	const prices = usePrices();
 	const collTokenPrice = prices[normalizeAddress(position.collateral)]?.price?.usd || 0;
-	const zchfPrice = prices[normalizeAddress(position.zchf)]?.price?.usd || 0;
+	const zchfPrice = prices[normalizeAddress(ADDRESS[mainnet.id].frankencoin)]?.price?.usd || 0;
 
 	const isBridge = !!bridgeStats;
 	if (!isBridge && (!collTokenPrice || !zchfPrice)) return null;
@@ -51,7 +52,7 @@ export default function BorrowRow({ headers, tab, position, bridgeStats, hideMyW
 
 	const mintable = isBridge
 		? formatUnits(bridgeStats!.bridgeLimit - bridgeStats!.otherBridgeBal, position.collateralDecimals)
-		: formatUnits(BigInt(position.availableForClones), 18);
+		: formatUnits(BigInt(position.availableForClones ?? 0), 18);
 
 	return (
 		<TableRowSearchable
@@ -91,7 +92,9 @@ export default function BorrowRow({ headers, tab, position, bridgeStats, hideMyW
 			</div>
 
 			<div className="flex flex-col gap-2">
-				<div className="col-span-2 text-md">{isBridge ? (isBridgeExpired ? "Redeem 1:1" : "Swap 1:1") : `${formatCurrency(nominalLTV, 2, 2)}%`}</div>
+				<div className="col-span-2 text-md">
+					{isBridge ? (isBridgeExpired ? "Redeem 1:1" : "Swap 1:1") : `${formatCurrency(nominalLTV, 2, 2)}%`}
+				</div>
 			</div>
 
 			<div className="flex flex-col gap-2">

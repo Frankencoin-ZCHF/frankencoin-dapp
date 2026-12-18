@@ -1,9 +1,6 @@
 import Head from "next/head";
 import Link from "next/link";
 import BorrowTable from "@components/PageBorrow/BorrowTable";
-import { useEffect } from "react";
-import { store } from "../../redux/redux.store";
-import { fetchPositionsList } from "../../redux/slices/positions.slice";
 import AppTitle from "@components/AppTitle";
 import AppHeroSteps from "@components/AppHeroSteps";
 import AppButtonSecondary from "@components/AppButtonSecondary";
@@ -12,10 +9,6 @@ import { useOwnedPositions } from "@hooks";
 
 export default function Borrow() {
 	const owned = useOwnedPositions();
-
-	useEffect(() => {
-		store.dispatch(fetchPositionsList());
-	}, []);
 
 	return (
 		<>

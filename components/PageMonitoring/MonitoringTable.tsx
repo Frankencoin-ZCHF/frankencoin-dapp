@@ -2,9 +2,9 @@ import TableHeadSearchable, { FilterOption } from "../Table/TableHeadSearchable"
 import TableBody from "../Table/TableBody";
 import Table from "../Table";
 import TableRowEmpty from "../Table/TableRowEmpty";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
-import { ApiChallengesPositions, ChallengesQueryItem, PositionQuery, PriceQueryObjectArray } from "@frankencoin/api";
+import { ChallengeQuery, PositionQuery, PriceQuery } from "@frankencoin/api";
+import { usePositionIndex, usePrices } from "@data";
+import { useChallengesByPosition, zchfOf } from "../../data/auction";
 import { Address, erc20Abi, formatUnits, zeroAddress } from "viem";
 import MonitoringRow from "./MonitoringRow";
 import { useEffect, useMemo, useState } from "react";
@@ -26,9 +26,9 @@ export default function MonitoringTable() {
 
 	const { address: walletAddress } = useConnection();
 
-	const { openPositions } = useSelector((state: RootState) => state.positions);
-	const challenges = useSelector((state: RootState) => state.challenges.positions);
-	const { coingecko } = useSelector((state: RootState) => state.prices);
+	const { open: openPositions } = usePositionIndex();
+	const challenges = useChallengesByPosition();
+	const coingecko = usePrices();
 
 	const sorted: PositionQuery[] = sortPositions(openPositions, coingecko, challenges, headers, tab, reverse);
 
@@ -70,11 +70,11 @@ export default function MonitoringTable() {
 			if (inMyWallet && walletAddress && (walletBalanceMap[normalizeAddress(pos.collateral)] ?? 0n) === 0n) return false;
 			if (activeCustomCategories.length > 0) {
 				const collTokenPrice = coingecko[normalizeAddress(pos.collateral)]?.price?.usd ?? 0;
-				const zchfPrice = coingecko[normalizeAddress(pos.zchf)]?.price?.usd || 1;
+				const zchfPrice = coingecko[zchfOf(pos.chainId)]?.price?.usd || 1;
 				const liquidationZCHF = parseInt(pos.price) / 10 ** (36 - pos.collateralDecimals);
 				const liquidationPct = liquidationZCHF > 0 ? (collTokenPrice / zchfPrice / liquidationZCHF) * 100 : 0;
-				const positionChallenges = challenges.map[normalizeAddress(pos.position)] ?? [];
-				const hasActiveChallenges = positionChallenges.some((ch: ChallengesQueryItem) => ch.status === "Active");
+				const positionChallenges = challenges[normalizeAddress(pos.position)] ?? [];
+				const hasActiveChallenges = positionChallenges.some((ch: ChallengeQuery) => ch.status === "Active");
 				const isAtRisk = liquidationPct < 110;
 				const isChallenged = hasActiveChallenges;
 				const isHealthy = liquidationPct > 120 && !hasActiveChallenges;
@@ -142,8 +142,8 @@ export default function MonitoringTable() {
 
 function sortPositions(
 	list: PositionQuery[],
-	prices: PriceQueryObjectArray,
-	challenges: ApiChallengesPositions,
+	prices: Record<Address, PriceQuery>,
+	challenges: Record<Address, ChallengeQuery[]>,
 	headers: string[],
 	tab: string,
 	reverse: boolean
@@ -184,9 +184,9 @@ function sortPositions(
 		sortingList.sort((a, b) => {
 			const calc = function (p: PositionQuery) {
 				const size: number = parseFloat(formatUnits(BigInt(p.collateralBalance), p.collateralDecimals));
-				const cp: ChallengesQueryItem[] = challenges.map[normalizeAddress(p.position)] || [];
-				const ca: ChallengesQueryItem[] = cp.filter((c) => c.status === "Active");
-				const cs: number = ca.reduce<number>((n: number, c: ChallengesQueryItem): number => {
+				const cp: ChallengeQuery[] = challenges[normalizeAddress(p.position)] || [];
+				const ca: ChallengeQuery[] = cp.filter((c) => c.status === "Active");
+				const cs: number = ca.reduce<number>((n: number, c: ChallengeQuery): number => {
 					const _size: number = parseFloat(formatUnits(BigInt(c.size.toString()), p.collateralDecimals));
 					const _filled: number = parseFloat(formatUnits(BigInt(c.filledSize.toString()), p.collateralDecimals));
 					return n + _size - _filled;

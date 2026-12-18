@@ -2,12 +2,10 @@ import AppBox from "@components/AppBox";
 import DisplayAmount from "@components/DisplayAmount";
 import DisplayLabel from "@components/DisplayLabel";
 import { usePoolStats } from "@hooks";
-import { EquityTrade } from "@hooks";
+import { EquityTrade, useDailyLog, useSupplyHistory } from "@data";
 import dynamic from "next/dynamic";
 import { ADDRESS } from "@frankencoin/zchf";
 import { useState } from "react";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
 import { formatUnits, parseEther } from "viem";
 import DisplayOutputAlignedRight from "@components/DisplayOutputAlignedRight";
 import { mainnet } from "viem/chains";
@@ -26,8 +24,8 @@ export default function EquityFPSDetailsCard({ equityTrades }: Props) {
 	const [typechart, setTypechart] = useState<string>(TypeCharts[0]);
 	const chainId = mainnet.id;
 	const poolStats = usePoolStats();
-	const logs = useSelector((state: RootState) => state.dashboard.dailyLog.logs);
-	const supply = useSelector((state: RootState) => state.ecosystem.frankencoinSupply);
+	const logs = useDailyLog();
+	const supply = useSupplyHistory();
 
 	// @dev: show trades since start
 	let startTrades = Date.now();
@@ -39,18 +37,18 @@ export default function EquityFPSDetailsCard({ equityTrades }: Props) {
 	else startTrades = 0; // All
 
 	let matchingLogs = logs.filter((t) => {
-		return parseInt(t.timestamp) * 1000 >= startTrades;
+		return t.timestamp * 1000 >= startTrades;
 	});
 
-	let matchingSupply = Object.values(supply).filter((t) => {
-		return parseInt(String(t.created)) * 1000 >= startTrades;
+	let matchingSupply = supply.filter((t) => {
+		return t.created * 1000 >= startTrades;
 	});
 
 	const adjustedInflow = BigInt(matchingLogs.at(-1)?.totalInflow || "0") - BigInt(matchingLogs.at(0)?.totalInflow || "0");
 	const adjustedOutflow = BigInt(matchingLogs.at(-1)?.totalOutflow || "0") - BigInt(matchingLogs.at(0)?.totalOutflow || "0");
 	const netIncome = adjustedInflow - adjustedOutflow;
 
-	const timestampBegin = BigInt(matchingLogs.at(0)?.timestamp || "0") * 1000n;
+	const timestampBegin = BigInt(matchingLogs.at(0)?.timestamp || 0) * 1000n;
 	const timestampEnd = BigInt(Date.now());
 	const timestampDiff = timestampEnd - timestampBegin;
 	const oneYearMs = 365n * 24n * 60n * 60n * 1000n;
@@ -193,13 +191,13 @@ export default function EquityFPSDetailsCard({ equityTrades }: Props) {
 										typechart == TypeCharts[2]
 											? // @dev: this is multichain timestamp indexed frankencoin supply
 											  matchingSupply.map((entry) => {
-													return [parseFloat(String(entry.created)) * 1000, entry.supply];
+													return [entry.created * 1000, entry.supply];
 											  })
 											: matchingLogs.map((entry) => {
 													if (typechart == TypeCharts[1]) {
 														return [
-															parseFloat(entry.timestamp) * 1000,
-															Math.round(parseFloat(formatUnits(entry.fpsTotalSupply, 16))) / 100,
+															entry.timestamp * 1000,
+															Math.round(parseFloat(formatUnits(BigInt(entry.fpsTotalSupply), 16))) / 100,
 														];
 														// @dev: this is just mainnet frankencoin supply data
 														// } else if (typechart == TypeCharts[2]) {
@@ -210,8 +208,8 @@ export default function EquityFPSDetailsCard({ equityTrades }: Props) {
 													} else {
 														// typechart == TypeCharts[0]
 														return [
-															parseFloat(entry.timestamp) * 1000,
-															Math.round(parseFloat(formatUnits(entry.fpsPrice, 16))) / 100,
+															entry.timestamp * 1000,
+															Math.round(parseFloat(formatUnits(BigInt(entry.fpsPrice), 16))) / 100,
 														];
 													}
 											  }),

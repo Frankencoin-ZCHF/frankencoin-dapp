@@ -5,7 +5,7 @@ import TableRowEmpty from "../Table/TableRowEmpty";
 import { useMemo, useState } from "react";
 import { Address } from "viem";
 import { ChainId } from "@frankencoin/zchf";
-import { useSavingsReferrerMappings, SavingsReferrerMapping } from "@hooks";
+import { useSavingsReferrerMappings, SavingsReferrerMapping } from "@data";
 import SavingsReferrerRow from "./SavingsReferrerRow";
 
 export interface SavingsReferrerChainBreakdown {
@@ -47,7 +47,9 @@ export default function SavingsReferrerTable() {
 				{sorted.length == 0 ? (
 					<TableRowEmpty>{loading ? "Loading..." : "There are no referrals yet."}</TableRowEmpty>
 				) : (
-					sorted.map((r, idx) => <SavingsReferrerRow headers={headers} tab={tab} key={r.referrer || `SavingsReferrerRow_${idx}`} item={r} />)
+					sorted.map((r, idx) => (
+						<SavingsReferrerRow headers={headers} tab={tab} key={r.referrer || `SavingsReferrerRow_${idx}`} item={r} />
+					))
 				)}
 			</TableBody>
 		</Table>
@@ -72,10 +74,10 @@ function aggregateByReferrer(mappings: SavingsReferrerMapping[]): AggregatedSavi
 		building.balance += balance;
 		building.accounts.push(m.account);
 
-		const chain = building.chainBreakdown.get(m.chainId) ?? { accounts: new Set<Address>(), balance: 0n };
+		const chain = building.chainBreakdown.get(m.chainId as ChainId) ?? { accounts: new Set<Address>(), balance: 0n };
 		chain.accounts.add(m.account);
 		chain.balance += balance;
-		building.chainBreakdown.set(m.chainId, chain);
+		building.chainBreakdown.set(m.chainId as ChainId, chain);
 	}
 
 	return Array.from(byReferrer.values()).map((b) => ({

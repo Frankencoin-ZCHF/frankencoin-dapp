@@ -1,17 +1,16 @@
-import { useSelector } from "react-redux";
 import { Address, parseEther } from "viem";
 import { normalizeAddress } from "../utils/format";
-import { PositionQueryV2 } from "@frankencoin/api";
-import { RootState } from "../redux/redux.store";
+import { PositionQuery } from "@frankencoin/api";
+import { useActiveChallenges, usePositionIndex } from "@data";
 import { POSITION_BLACKLISTED } from "../app.config";
 
 export const useBorrowPositions = () => {
-	const { list } = useSelector((state: RootState) => state.positions.list);
-	const challengesPosMap = useSelector((state: RootState) => state.challenges.positions.map);
+	const { all: list } = usePositionIndex();
+	const activeChallenges = useActiveChallenges();
 
-	const posV2: PositionQueryV2[] = list.filter((p) => p.version == 2);
+	const posV2: PositionQuery[] = list.filter((p) => p.version == 2);
 
-	const matchingPositions: PositionQueryV2[] = posV2.filter((position) => {
+	const matchingPositions: PositionQuery[] = posV2.filter((position) => {
 		const pid: Address = normalizeAddress(position.position);
 		const now = Date.now();
 		if (POSITION_BLACKLISTED(pid)) {
@@ -22,23 +21,23 @@ export const useBorrowPositions = () => {
 			return false;
 		} else if (position.start * 1000 < now && position.cooldown * 1000 > now) {
 			return false;
-		} else if (BigInt(position.isOriginal ? position.availableForClones : position.availableForMinting) == 0n) {
+		} else if (BigInt((position.isOriginal ? position.availableForClones : position.availableForMinting) ?? 0) == 0n) {
 			return false;
-		} else if ((challengesPosMap[pid] || []).filter((c) => c.status == "Active").length > 0) {
+		} else if (activeChallenges.some((c) => normalizeAddress(c.position) == pid)) {
 			return false;
 		} else {
 			return true;
 		}
 	});
 
-	const sortedByCollateral: { [key: Address]: PositionQueryV2[] } = {};
+	const sortedByCollateral: { [key: Address]: PositionQuery[] } = {};
 	matchingPositions.forEach((pos) => {
 		const coll = normalizeAddress(pos.collateral);
 		if (sortedByCollateral[coll] == undefined) sortedByCollateral[coll] = [];
 		sortedByCollateral[coll].push(pos);
 	});
 
-	const getEffectiveExpiration = (pos: PositionQueryV2): number => {
+	const getEffectiveExpiration = (pos: PositionQuery): number => {
 		if (pos.isClone) {
 			const orig = list.find((p) => p.position === pos.original);
 			return orig?.expiration ?? pos.expiration;
@@ -48,11 +47,11 @@ export const useBorrowPositions = () => {
 
 	// One representative row per collateral: highest LTV (price), lowest interest, longest expiration.
 	// Navigation targets the longest-expiration position.
-	const uniqueByCollateral: { [key: Address]: PositionQueryV2 } = {};
-	const bestPriceByCollateral: { [key: Address]: PositionQueryV2 } = {};
-	const bestInterestByCollateral: { [key: Address]: PositionQueryV2 } = {};
-	const bestExpirationByCollateral: { [key: Address]: PositionQueryV2 } = {};
-	const bestAvailabilityByCollateral: { [key: Address]: PositionQueryV2 } = {};
+	const uniqueByCollateral: { [key: Address]: PositionQuery } = {};
+	const bestPriceByCollateral: { [key: Address]: PositionQuery } = {};
+	const bestInterestByCollateral: { [key: Address]: PositionQuery } = {};
+	const bestExpirationByCollateral: { [key: Address]: PositionQuery } = {};
+	const bestAvailabilityByCollateral: { [key: Address]: PositionQuery } = {};
 
 	Object.keys(sortedByCollateral).forEach((coll) => {
 		const items = sortedByCollateral[coll as Address].sort((a, b) => (BigInt(b.price) > BigInt(a.price) ? 1 : -1));

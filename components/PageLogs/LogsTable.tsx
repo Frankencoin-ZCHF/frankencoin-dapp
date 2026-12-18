@@ -3,14 +3,27 @@ import TableHeader from "../Table/TableHead";
 import TableBody from "../Table/TableBody";
 import Table from "../Table";
 import TableRowEmpty from "../Table/TableRowEmpty";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useDailyLog } from "@data";
+import { useLatestProfitLoss } from "../../data/logs";
 import { useRouter } from "next/router";
 import { TabInput } from "@components/Input/TabInput";
 
 export default function LogsTable() {
-	const { logs } = useSelector((state: RootState) => state.dashboard.txLog);
+	const logs = useLatestProfitLoss(200);
+	const dailyLog = useDailyLog();
+
+	// the daily log is ascending, an entry belongs to the last day that started before it
+	const dailyOf = useMemo(() => {
+		return (created: number) => {
+			let found = undefined as (typeof dailyLog)[number] | undefined;
+			for (const d of dailyLog) {
+				if (d.timestamp > created) break;
+				found = d;
+			}
+			return found;
+		};
+	}, [dailyLog]);
 	const [filterKind, setFilterKind] = useState("");
 	const router = useRouter();
 
@@ -73,7 +86,13 @@ export default function LogsTable() {
 							<TableRowEmpty>{"There are no logs yet."}</TableRowEmpty>
 						) : (
 							filteredByKind.map((l, idx) => (
-								<LogsRow headers={headers} tab={tab} log={l} key={`${l.chainId}-${l.count}-${l.amount}-logs_row_${idx}`} />
+								<LogsRow
+									headers={headers}
+									tab={tab}
+									log={l}
+									daily={dailyOf(l.created)}
+									key={`${l.chainId}-${l.count}-${l.amount}-logs_row_${idx}`}
+								/>
 							))
 						)}
 					</div>

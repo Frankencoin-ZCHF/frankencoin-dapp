@@ -2,8 +2,7 @@ import TableHeader from "../Table/TableHead";
 import TableBody from "../Table/TableBody";
 import Table from "../Table";
 import TableRowEmpty from "../Table/TableRowEmpty";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
+import { usePositions, usePrices } from "@data";
 import { PositionQuery, PriceQueryObjectArray } from "@frankencoin/api";
 import { useEffect, useState } from "react";
 import GovernancePositionsRow from "./GovernancePositionsRow";
@@ -15,8 +14,8 @@ export default function GovernancePositionsTable() {
 	const [reverse, setReverse] = useState<boolean>(true);
 	const [list, setList] = useState<PositionQuery[]>([]);
 
-	const positions = useSelector((state: RootState) => state.positions.list.list);
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
+	const positions = usePositions();
+	const prices = usePrices();
 
 	const matchingPositions: PositionQuery[] = positions.filter((p) => !p.closed && !p.denied && p.start * 1000 > Date.now());
 

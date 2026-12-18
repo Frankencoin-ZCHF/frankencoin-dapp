@@ -1,7 +1,7 @@
 import { Address } from "viem";
 import { useVotingPowers } from "./useVotingPowers";
 import { useDelegationHelpers } from "./useDelegationHelpers";
-import { QUORUM_RATIO, VotingSystem } from "./useDelegationQuery";
+import { QUORUM_RATIO, VotingSystem } from "@data";
 
 export type QualifiedVotingSystem = {
 	system: VotingSystem; // which system this wallet should act through

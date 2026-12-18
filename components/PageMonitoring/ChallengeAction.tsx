@@ -7,8 +7,8 @@ import GuardSupportedChain from "@components/Guards/GuardSupportedChain";
 import { TxToast, renderErrorTxToast } from "@components/TxToast";
 import { formatBigInt, formatCurrency, normalizeAddress, shortenAddress } from "@utils";
 import { useConnection } from "wagmi";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
+import { usePrices } from "@data";
+import { useChallengesByPosition } from "../../data/auction";
 import { readContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { WAGMI_CONFIG } from "../../app.config";
 import { ADDRESS, MintingHubV1ABI, MintingHubV2ABI } from "@frankencoin/zchf";
@@ -33,13 +33,13 @@ export default function ChallengeAction({ position, onChallengeSuccess }: Props)
 	const { data } = useLiveBlockNumber({ watch: true });
 	const account = useConnection();
 	const chainId = mainnet.id;
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
+	const prices = usePrices();
 	const marketPriceChf = prices[normalizeAddress(position.collateral)]?.price?.chf;
-	const challengesPositions = useSelector((state: RootState) => state.challenges.positions);
+	const challengesPositions = useChallengesByPosition();
 
 	// same ratio as the "Challenges" column in MonitoringRow, so this matches the list view
 	const toCollateralUnits = (value: bigint | string): number => Number(formatUnits(BigInt(value), position.collateralDecimals));
-	const challengesActive = (challengesPositions.map[normalizeAddress(position.position)] || []).filter((c) => c.status === "Active");
+	const challengesActive = (challengesPositions[normalizeAddress(position.position)] || []).filter((c) => c.status === "Active");
 	const challengedCollateral = challengesActive.reduce((acc, c) => acc + toCollateralUnits(c.size) - toCollateralUnits(c.filledSize), 0);
 	const collateralBalanceNumber = toCollateralUnits(position.collateralBalance);
 	const challengedPct = collateralBalanceNumber > 0 ? (challengedCollateral / collateralBalanceNumber) * 100 : 0;

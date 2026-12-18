@@ -2,7 +2,8 @@ import Head from "next/head";
 import { useRouter } from "next/router";
 import { Address, isAddress, zeroAddress } from "viem";
 import { useConnection } from "wagmi";
-import { useEquityTrades, useFPSYearlyReport } from "@hooks";
+import { useFPSYearlyReport } from "@hooks";
+import { useEquityTrades } from "@data";
 import AppTitle from "@components/AppTitle";
 import AppLink from "@components/AppLink";
 import AppHeroSteps from "@components/AppHeroSteps";
@@ -54,8 +55,7 @@ export default function Equity() {
 					{
 						icon: 3,
 						title: "Govern",
-						description:
-							"Team up with other FCS holders to veto protocol extensions or collaterals you don't like.",
+						description: "Team up with other FCS holders to veto protocol extensions or collaterals you don't like.",
 					},
 				]}
 			/>
@@ -66,8 +66,8 @@ export default function Equity() {
 
 			<AppTitle title="Financials">
 				<div className="text-text-secondary">
-					Price and supply history of Frankencoin Shares (FCS), along with the equity capital and income of the
-					Frankencoin Ecosystem.
+					Price and supply history of Frankencoin Shares (FCS), along with the equity capital and income of the Frankencoin
+					Ecosystem.
 				</div>
 			</AppTitle>
 			<EquityFPSDetailsCard equityTrades={fpsTrades} />

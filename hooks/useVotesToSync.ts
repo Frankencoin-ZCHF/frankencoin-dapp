@@ -2,7 +2,7 @@ import { ADDRESS, BridgedGovernanceABI, BridgedVotesABI, ChainIdSide } from "@fr
 import { useReadContracts } from "wagmi";
 import { Address } from "viem";
 import { mainnet } from "viem/chains";
-import { VotingSystem } from "./useDelegationQuery";
+import { VotingSystem } from "@data";
 
 export type VotesToSync = {
 	system: VotingSystem; // which mainnet sender to push through, see GovernanceSyncAction

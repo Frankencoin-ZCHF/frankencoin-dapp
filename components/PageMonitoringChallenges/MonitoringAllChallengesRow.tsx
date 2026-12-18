@@ -1,7 +1,7 @@
 import { Address, formatUnits, zeroAddress } from "viem";
-import { BidsQueryItem, ChallengesQueryItem } from "@frankencoin/api";
-import { RootState } from "../../redux/redux.store";
-import { useSelector } from "react-redux";
+import { BidQuery, ChallengeQuery, PositionQuery } from "@frankencoin/api";
+import { usePosition, usePrices } from "@data";
+import { zchfOf } from "../../data/auction";
 import TokenLogo from "@components/TokenLogo";
 import { formatCurrency, formatDate, normalizeAddress } from "../../utils/format";
 import { useContractUrl } from "@hooks";
@@ -11,22 +11,21 @@ import { shortenAddress } from "@utils";
 import { TxLabelSimple } from "@components/AddressLabel";
 
 interface Props {
-	challenge: ChallengesQueryItem;
-	bids: BidsQueryItem[];
+	challenge: ChallengeQuery;
+	bids: BidQuery[];
 }
 
 export default function MonitoringAllChallengesRow({ challenge, bids }: Props) {
 	const navigate = useNavigation();
 
-	const positions = useSelector((state: RootState) => state.positions.mapping);
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
+	const position = usePosition(challenge.position);
+	const prices = usePrices();
 
-	const position = positions.map[normalizeAddress(challenge.position)];
 	const url = useContractUrl(position?.collateral || zeroAddress);
 	if (!position) return null;
 
 	const collTokenPrice = prices[normalizeAddress(position.collateral)]?.price?.usd;
-	const zchfPrice = prices[normalizeAddress(position.zchf)]?.price?.usd;
+	const zchfPrice = prices[zchfOf(position.chainId)]?.price?.usd;
 	if (!collTokenPrice || !zchfPrice) return null;
 
 	const challengeSize: number = parseInt(challenge.size.toString()) / 10 ** position.collateralDecimals;
@@ -79,7 +78,7 @@ export default function MonitoringAllChallengesRow({ challenge, bids }: Props) {
 				{/* Action */}
 				<div className="flex items-center justify-end md:justify-start">
 					{isActive ? (
-<AppButton
+						<AppButton
 							className="h-8"
 							onClick={() => navigate.push(`/monitoring/${challenge.position}/auction/${challenge.number}`)}
 						>
@@ -107,7 +106,7 @@ export default function MonitoringAllChallengesRow({ challenge, bids }: Props) {
 					</div>
 
 					{bids.map((bid) => (
-						<BidRow key={bid.id} bid={bid} position={position} />
+						<BidRow key={`${bid.txHash}-${bid.numberBid}`} bid={bid} position={position} />
 					))}
 				</div>
 			)}
@@ -119,10 +118,10 @@ export default function MonitoringAllChallengesRow({ challenge, bids }: Props) {
 	);
 }
 
-function BidRow({ bid, position }: { bid: BidsQueryItem; position: any }) {
-	const filledSize = formatCurrency(formatUnits(bid.filledSize, position.collateralDecimals));
-	const price = formatCurrency(formatUnits(bid.price, 36 - position.collateralDecimals), 2, 2);
-	const bidAmount = formatCurrency(formatUnits(bid.bid, 18), 2, 2);
+function BidRow({ bid, position }: { bid: BidQuery; position: PositionQuery }) {
+	const filledSize = formatCurrency(formatUnits(BigInt(bid.filledSize), position.collateralDecimals));
+	const price = formatCurrency(formatUnits(BigInt(bid.price), 36 - position.collateralDecimals), 2, 2);
+	const bidAmount = formatCurrency(formatUnits(BigInt(bid.bid), 18), 2, 2);
 
 	return (
 		<div className="px-4 md:px-8 py-2 md:hover:bg-table-row-hover duration-300 border-t border-table-row-hover/50">

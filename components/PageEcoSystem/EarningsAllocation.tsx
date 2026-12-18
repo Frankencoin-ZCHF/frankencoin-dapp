@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import AppCard from "../AppCard";
-import { FRANKENCOIN_API_CLIENT } from "../../app.config";
+import { useQuery } from "@tanstack/react-query";
+import { fpsEarningsQuery } from "@data";
 import { formatCurrency, FormatType } from "../../utils/format";
 import { colors } from "../../utils/constant";
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
@@ -65,16 +65,8 @@ export function buildRevenue(e: Earnings | null): Category[] {
 	].sort((a, b) => b.total - a.total);
 }
 
-export function useFpsEarnings() {
-	const [earnings, setEarnings] = useState<Earnings | null>(null);
-
-	useEffect(() => {
-		FRANKENCOIN_API_CLIENT.get<Earnings>("/analytics/fps/earnings")
-			.then((res) => setEarnings(res.data))
-			.catch((e) => console.error("Failed to load FPS earnings", e));
-	}, []);
-
-	return earnings;
+export function useFpsEarnings(): Earnings | null {
+	return useQuery(fpsEarningsQuery).data ?? null;
 }
 
 const fmt = (v: number) => `${formatCurrency(v, 2, 2, FormatType.symbol)} ZCHF`;

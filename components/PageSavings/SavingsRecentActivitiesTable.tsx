@@ -2,10 +2,9 @@ import TableHeader from "../Table/TableHead";
 import TableBody from "../Table/TableBody";
 import Table from "../Table";
 import TableRowEmpty from "../Table/TableRowEmpty";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
 import { useEffect, useState } from "react";
 import { SavingsActivityQuery } from "@frankencoin/api";
+import { useSavingsActivity } from "@data";
 import SavingsRecentActivitiesRow from "./SavingsRecentActivitiesRow";
 import { useConnection, useChainId } from "wagmi";
 import { ADDRESS, ChainId } from "@frankencoin/zchf";
@@ -20,7 +19,7 @@ export default function SavingsRecentActivitiesTable() {
 	const chainId = useChainId() as ChainId;
 	const { address } = useConnection();
 
-	const activities = useSelector((state: RootState) => state.savings.savingsActivity);
+	const activities = useSavingsActivity(address);
 	const ignoreModule = normalizeAddress(ADDRESS[mainnet.id].savingsV2);
 	const matching = activities.filter((l) => l.chainId == chainId && normalizeAddress(l.module) !== ignoreModule).slice(0, 20);
 

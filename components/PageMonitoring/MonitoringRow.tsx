@@ -1,8 +1,8 @@
 import { formatUnits, zeroAddress } from "viem";
 import TableRow from "../Table/TableRow";
-import { PositionQuery, ChallengesQueryItem } from "@frankencoin/api";
-import { RootState } from "../../redux/redux.store";
-import { useSelector } from "react-redux";
+import { PositionQuery, ChallengeQuery } from "@frankencoin/api";
+import { usePrices } from "@data";
+import { useChallengesByPosition, zchfOf } from "../../data/auction";
 import TokenLogo from "@components/TokenLogo";
 import { formatCurrency, normalizeAddress } from "../../utils/format";
 import { useRouter } from "next/navigation";
@@ -19,11 +19,11 @@ export default function MonitoringRow({ headers, tab, position }: Props) {
 	const router = useRouter();
 	const isFirstTabActive = headers[0] === tab;
 
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
-	const challenges = useSelector((state: RootState) => state.challenges.positions);
+	const prices = usePrices();
+	const challenges = useChallengesByPosition();
 	const url = useContractUrl(position.collateral || zeroAddress);
 	const collTokenPrice = prices[normalizeAddress(position.collateral)]?.price?.usd ?? 0;
-	const zchfPrice = prices[normalizeAddress(position.zchf)]?.price?.usd || 1;
+	const zchfPrice = prices[zchfOf(position.chainId)]?.price?.usd || 1;
 
 	const maturity: number = (position.expiration * 1000 - Date.now()) / 1000 / 60 / 60 / 24;
 
@@ -31,17 +31,18 @@ export default function MonitoringRow({ headers, tab, position }: Props) {
 	const liquidationRaw: number = parseInt(position.price) / 10 ** (36 - position.collateralDecimals);
 	const liquidationZCHF: number = Math.round(liquidationRaw * 100) / 100;
 	// ratio of market value to liquidation value (per collateral unit), 0 if price is unknown/zero or no liquidation price
-	const liquidationPct: number = liquidationRaw > 0 ? Math.round(((collTokenPrice / zchfPrice) / liquidationRaw) * 10000) / 100 : 0;
+	const liquidationPct: number = liquidationRaw > 0 ? Math.round((collTokenPrice / zchfPrice / liquidationRaw) * 10000) / 100 : 0;
 
 	const digits: number = position.collateralDecimals;
 	const toUnits = (value: bigint | string): number => Number(formatUnits(BigInt(value), digits));
-	const positionChallenges = challenges.map[normalizeAddress(position.position)] ?? [];
-	const positionChallengesActive = positionChallenges.filter((ch: ChallengesQueryItem) => ch.status === "Active");
+	const positionChallenges = challenges[normalizeAddress(position.position)] ?? [];
+	const positionChallengesActive = positionChallenges.filter((ch: ChallengeQuery) => ch.status === "Active");
 	const positionChallengesActiveCollateral = positionChallengesActive.reduce<number>((acc, c) => {
 		return acc + toUnits(c.size) - toUnits(c.filledSize);
 	}, 0);
 	const collateralBalanceNumber: number = toUnits(position.collateralBalance);
-	const challengesRatioPct: number = collateralBalanceNumber > 0 ? Math.round((positionChallengesActiveCollateral / collateralBalanceNumber) * 100) : 0;
+	const challengesRatioPct: number =
+		collateralBalanceNumber > 0 ? Math.round((positionChallengesActiveCollateral / collateralBalanceNumber) * 100) : 0;
 
 	const collColor = liquidationPct < 110 ? "text-red-500" : liquidationPct <= 120 ? "text-orange-400" : "text-green-500";
 	const rowBg =

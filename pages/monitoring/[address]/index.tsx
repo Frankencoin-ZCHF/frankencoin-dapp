@@ -11,37 +11,35 @@ import StatRow from "@components/PageMonitoring/StatRow";
 import { formatCurrency, formatDateTime, normalizeAddress, shortenAddress, DISCUSSIONS, isForceSellable } from "@utils";
 import { Address, formatUnits, zeroAddress } from "viem";
 import { useContractUrl, usePositionLive } from "@hooks";
-import { useSelector } from "react-redux";
-import { RootState } from "../../../redux/redux.store";
-import { FRANKENCOIN_API_CLIENT, WAGMI_CONFIG } from "../../../app.config";
+import { challengeId, useMintingUpdates, usePositionIndex, usePrices } from "@data";
+import { useChallengesByPosition } from "../../../data/auction";
+import { WAGMI_CONFIG } from "../../../app.config";
 import { useEffect, useState } from "react";
 import { readContract } from "wagmi/actions";
-import { ApiMintingUpdateListing, MintingUpdateQuery, PositionQueryV2 } from "@frankencoin/api";
 import { ADDRESS, FrankencoinABI } from "@frankencoin/zchf";
 import { mainnet } from "viem/chains";
 
 export default function PositionDetail() {
 	const [reserve, setReserve] = useState<bigint>(0n);
-	const [mintingUpdates, setMintingUpdates] = useState<MintingUpdateQuery[]>([]);
 
 	const router = useRouter();
 	const address = router.query.address as Address;
 	const chainId = mainnet.id;
 
-	const positions = useSelector((state: RootState) => state.positions.list.list);
-	const challengesPositions = useSelector((state: RootState) => state.challenges.positions);
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
+	const { byAddress } = usePositionIndex();
+	const challengesPositions = useChallengesByPosition();
+	const prices = usePrices();
 
-	const indexedPosition = positions.find((p) => normalizeAddress(p.position) === normalizeAddress(address));
+	const indexedPosition = address ? byAddress[normalizeAddress(address)] : undefined;
 	const { position } = usePositionLive(indexedPosition);
-	const challengesActive = (challengesPositions.map[normalizeAddress(address)] || []).filter((c) => c.status === "Active");
+	const challengesActive = (challengesPositions[normalizeAddress(address)] || []).filter((c) => c.status === "Active");
 	const isForceSellAuction = position ? isForceSellable(position) : false;
 	const auctionsCount = challengesActive.length + (isForceSellAuction ? 1 : 0);
 
 	const positionExplorerUrl = useContractUrl(String(address));
 	const myPosLink = `/mypositions?address=${position?.owner || zeroAddress}`;
 
-	const zchf = position?.zchf;
+	const zchf = position ? ADDRESS[mainnet.id].frankencoin : undefined;
 	const minted = position?.minted;
 	const reserveContribution = position?.reserveContribution;
 	const version = position?.version;
@@ -65,26 +63,11 @@ export default function PositionDetail() {
 		fetchAsync();
 	}, [zchf, minted, reserveContribution, chainId]);
 
-	// history only needs to be loaded once per position
-	useEffect(() => {
-		if (!version || !positionAddress) return;
-
-		let cancelled = false;
-
-		const fetchAsync = async () => {
-			const updates = await FRANKENCOIN_API_CLIENT.get<ApiMintingUpdateListing>(
-				`/positions/mintingupdates/position/${version}/${normalizeAddress(positionAddress)}`
-			);
-			if (cancelled) return;
-			setMintingUpdates(updates.data.list ?? []);
-		};
-
-		fetchAsync();
-
-		return () => {
-			cancelled = true;
-		};
-	}, [version, positionAddress]);
+	// history of the position
+	const { updates: mintingUpdates } = useMintingUpdates(
+		{ position: indexedPosition?.position, chainId: indexedPosition?.chainId },
+		!!indexedPosition
+	);
 
 	if (!position) return null;
 
@@ -100,7 +83,9 @@ export default function PositionDetail() {
 	const availableForMinting =
 		position.closed || position.denied
 			? 0n
-			: BigInt(position.version === 2 ? position.availableForMinting : position.availableForPosition);
+			: BigInt(
+					(position.version === 2 ? position.availableForMinting : position.availableForPosition) ?? position.availableForPosition
+			  );
 
 	const originalInfo =
 		!position.isOriginal && position.original
@@ -178,17 +163,10 @@ export default function PositionDetail() {
 						<div className="gap-2">
 							<div className="text-base font-bold mb-1">Interest</div>
 							<StatRow label="Base Interest">
-								{formatCurrency(
-									(position.annualInterestPPM - ((position as PositionQueryV2).riskPremiumPPM ?? 0)) / 10000,
-									2,
-									2
-								)}
-								%
+								{formatCurrency((position.annualInterestPPM - (position.riskPremiumPPM ?? 0)) / 10000, 2, 2)}%
 							</StatRow>
 							<StatRow label="Reserve Requirement">{formatCurrency(position.reserveContribution / 10000, 2, 2)}%</StatRow>
-							<StatRow label="Risk Premium">
-								{formatCurrency(((position as PositionQueryV2).riskPremiumPPM ?? 0) / 10000, 2, 2)}%
-							</StatRow>
+							<StatRow label="Risk Premium">{formatCurrency((position.riskPremiumPPM ?? 0) / 10000, 2, 2)}%</StatRow>
 							<StatRow label="Effective Interest">
 								{formatCurrency((position.annualInterestPPM * 100) / (1000000 - position.reserveContribution), 2, 2)}%
 							</StatRow>
@@ -247,8 +225,8 @@ export default function PositionDetail() {
 							) : (
 								<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 									{isForceSellAuction && <ForceSellAuctionCard position={position} />}
-									{challengesActive.map((c, idx) => (
-										<AuctionCard key={c.id || `auction_${idx}`} position={position} challenge={c} />
+									{challengesActive.map((c) => (
+										<AuctionCard key={challengeId(c)} position={position} challenge={c} />
 									))}
 								</div>
 							)}

@@ -1,5 +1,3 @@
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
 import AppCard from "../AppCard";
 import { formatUnits } from "viem";
 import dynamic from "next/dynamic";
@@ -11,13 +9,18 @@ import { WAGMI_CONFIG } from "../../app.config";
 import { ADDRESS, FrankencoinABI } from "@frankencoin/zchf";
 import { base, gnosis, mainnet, optimism } from "viem/chains";
 import { useSwapCHFAUStats } from "@hooks";
+import { useAmplifiers, useFpsInfo, usePositionIndex, useSavingsInfo } from "@data";
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
 export default function FrankencoinAllocation() {
-	const { openPositions } = useSelector((state: RootState) => state.positions);
-	const { fpsInfo } = useSelector((state: RootState) => state.ecosystem);
-	const { savingsInfo } = useSelector((state: RootState) => state.savings);
-	const amplifiers = useSelector((state: RootState) => state.amplifiers.list);
+	const { open: openPositions } = usePositionIndex();
+	const fpsInfo = useFpsInfo();
+	const savingsInfo = useSavingsInfo();
+	const amplifiers = useAmplifiers();
+
+	const reserveEquity = fpsInfo?.reserve.equity ?? 0;
+	const reserveMinter = fpsInfo?.reserve.minter ?? 0;
+	const savingsTotal = savingsInfo ? parseFloat(formatUnits(BigInt(savingsInfo.totalBalance), 18)) : 0;
 
 	const chfauBridge = useSwapCHFAUStats();
 
@@ -55,20 +58,20 @@ export default function FrankencoinAllocation() {
 			18
 		)
 	);
-	const freeFlow = totalMinted - fpsInfo.reserve.equity - fpsInfo.reserve.minter - savingsInfo.totalBalance - dex - cex;
+	const freeFlow = totalMinted - reserveEquity - reserveMinter - savingsTotal - dex - cex;
 
 	const mapping = [
 		{
 			label: "Equity Reserve",
-			value: fpsInfo.reserve.equity,
+			value: reserveEquity,
 		},
 		{
 			label: "Minter Reserve",
-			value: fpsInfo.reserve.minter,
+			value: reserveMinter,
 		},
 		{
 			label: "Savings Modules",
-			value: savingsInfo.totalBalance,
+			value: savingsTotal,
 		},
 		{
 			label: "Decentralized Exchanges",

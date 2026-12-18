@@ -1,15 +1,10 @@
 import Head from "next/head";
 import MonitoringTable from "@components/PageMonitoring/MonitoringTable";
-import { useEffect } from "react";
-import { RootState, store } from "../../redux/redux.store";
-import { fetchPositionsList } from "../../redux/slices/positions.slice";
-import { fetchMarketChart } from "../../redux/slices/prices.slice";
-import { fetchAmplifierList } from "../../redux/slices/amplifiers.slice";
+import { useActiveChallenges, useAmplifiers, usePositionIndex } from "@data";
 import ChallengesTable from "@components/PageChallenges/ChallengesTable";
 import AppTitle from "@components/AppTitle";
 import AppLink from "@components/AppLink";
 import MarketChart from "@components/PageEcoSystem/MarketChart";
-import { useSelector } from "react-redux";
 import PageTabInput from "@components/Input/PageTabInput";
 import AppHeroSteps from "@components/AppHeroSteps";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -25,21 +20,14 @@ import { RevenueAllocation } from "@components/PageEcoSystem/EarningsAllocation"
 import { isForceSellable } from "@utils";
 
 export default function Positions() {
-	const posCount = useSelector((state: RootState) => state.positions.openPositions.length);
-	const activeChallengeCount = useSelector(
-		(state: RootState) =>
-			state.challenges.list.list.filter((c) => c.status === "Active").length +
-			state.positions.openPositions.filter((p) => isForceSellable(p)).length
-	);
-	const amplifierCount = useSelector((state: RootState) => state.amplifiers.list.length);
-	// one row per collateral, plus the CHFAU bridge and one row per amplifier
-	const collateralCount = useSelector((state: RootState) => state.positions.openPositionsByCollateral.length) + 1 + amplifierCount;
+	const { open: openPositions, openByCollateral } = usePositionIndex();
+	const activeChallenges = useActiveChallenges();
+	const amplifiers = useAmplifiers();
 
-	useEffect(() => {
-		store.dispatch(fetchPositionsList());
-		store.dispatch(fetchMarketChart());
-		store.dispatch(fetchAmplifierList());
-	}, []);
+	const posCount = openPositions.length;
+	const activeChallengeCount = activeChallenges.length + openPositions.filter((p) => isForceSellable(p)).length;
+	// one row per collateral, plus the CHFAU bridge and one row per amplifier
+	const collateralCount = openByCollateral.length + 1 + amplifiers.length;
 
 	return (
 		<>
@@ -127,9 +115,7 @@ export default function Positions() {
 								</div>
 
 								<AppTitle title={`System Revenue`}>
-									<div className="text-text-secondary">
-										The revenues of the Frankencoin system since its inception.
-									</div>
+									<div className="text-text-secondary">The revenues of the Frankencoin system since its inception.</div>
 								</AppTitle>
 
 								<div className="my-[2rem]">
@@ -140,7 +126,13 @@ export default function Positions() {
 									<div className="text-text-secondary">
 										This section shows the recent exchange rate and 24h trading volume of ZCHF on the open market. Data
 										sourced from{" "}
-										<AppLink className="" label="CoinGecko" href="https://www.coingecko.com/en/coins/frankencoin" external={true} />.
+										<AppLink
+											className=""
+											label="CoinGecko"
+											href="https://www.coingecko.com/en/coins/frankencoin"
+											external={true}
+										/>
+										.
 									</div>
 								</AppTitle>
 

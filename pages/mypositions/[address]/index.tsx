@@ -21,8 +21,7 @@ import { readContract, simulateContract, waitForTransactionReceipt, writeContrac
 import { toast } from "react-toastify";
 import { TxToast, renderErrorTxToast, renderErrorTxToastDecode } from "@components/TxToast";
 import { WAGMI_CONFIG } from "../../../app.config";
-import { useSelector } from "react-redux";
-import { RootState } from "../../../redux/redux.store";
+import { usePositionIndex, usePrices } from "@data";
 import { isSameSnapshot, PositionLiveSnapshot, snapshotOf, usePositionLive, useLiveBlockNumber } from "@hooks";
 import { ADDRESS, PositionV1ABI, PositionV2ABI } from "@frankencoin/zchf";
 import AppTitle from "@components/AppTitle";
@@ -52,12 +51,12 @@ export default function PositionAdjust() {
 	const addressQuery: Address = router.query.address as Address;
 
 	// the indexed record is only used for discovery and static fields; everything that feeds the transaction is read live
-	const positions = useSelector((state: RootState) => state.positions.list.list);
-	const indexedPosition = positions.find((p) => p.position == addressQuery);
+	const { byAddress: positions } = usePositionIndex();
+	const indexedPosition = addressQuery ? positions[normalizeAddress(addressQuery)] : undefined;
 	const { position: livePosition, live, isLive, error: liveError, refetch: refetchLive } = usePositionLive(indexedPosition);
 	const challengeSize = live?.challengedAmount ?? 0n;
 
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
+	const prices = usePrices();
 
 	const [amount, setAmount] = useState<bigint>(0n);
 	const [collateralAmount, setCollateralAmount] = useState<bigint>(0n);
@@ -155,7 +154,7 @@ export default function PositionAdjust() {
 	if (position.version == 1) {
 		maxMintableInclClones = BigInt(position.availableForClones) + BigInt(position.minted);
 	} else if (position.version == 2) {
-		maxMintableInclClones = BigInt(position.availableForMinting) + BigInt(position.minted);
+		maxMintableInclClones = BigInt(position.availableForMinting ?? 0) + BigInt(position.minted);
 	}
 
 	// @dev: deactivated limitation for collateral balance

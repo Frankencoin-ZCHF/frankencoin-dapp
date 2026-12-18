@@ -2,9 +2,8 @@ import TableHeadSearchable, { FilterOption } from "../Table/TableHeadSearchable"
 import TableBody from "../Table/TableBody";
 import Table from "../Table";
 import TableRowEmpty from "../Table/TableRowEmpty";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
-import { ChallengesPositionsMapping, PositionQuery, PriceQueryObjectArray } from "@frankencoin/api";
+import { ChallengeQuery, PositionQuery, PriceQuery } from "@frankencoin/api";
+import { useChallenges, usePositionIndex, usePrices } from "@data";
 import { Address, formatUnits, zeroAddress } from "viem";
 import { useConnection } from "wagmi";
 import MypositionsRow from "./MypositionsRow";
@@ -26,9 +25,14 @@ export default function MypositionsTable() {
 	const [searchQuery, setSearchQuery] = useState<string>("");
 	const [activeCategories, setActiveCategories] = useState<string[]>([]);
 
-	const positions = useSelector((state: RootState) => state.positions.list.list);
-	const challenges = useSelector((state: RootState) => state.challenges.positions.map);
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
+	const { all: positions } = usePositionIndex();
+	const challengeList = useChallenges();
+	const challenges = useMemo(() => {
+		const map: Record<Address, ChallengeQuery[]> = {};
+		for (const c of challengeList) (map[normalizeAddress(c.position)] ??= []).push(c);
+		return map;
+	}, [challengeList]);
+	const prices = usePrices();
 
 	const router = useRouter();
 	const overwrite = router.query.address as Address;
@@ -168,8 +172,8 @@ export default function MypositionsTable() {
 
 type SortPositions = {
 	positions: PositionQuery[];
-	challenges: ChallengesPositionsMapping;
-	prices: PriceQueryObjectArray;
+	challenges: Record<Address, ChallengeQuery[]>;
+	prices: Record<Address, PriceQuery>;
 	headers: string[];
 	tab: string;
 	reverse: boolean;
@@ -223,7 +227,7 @@ function sortPositions(params: SortPositions): PositionQuery[] {
 			const calc = function (p: PositionQuery): number {
 				const pid: Address = normalizeAddress(p.position);
 				const cPos = challenges[pid] ?? [];
-				const cPosActive = cPos.filter((c) => c.status == "Active") ?? [];
+				const cPosActive = cPos.filter((c) => c.status == "Active");
 				const maturity: number = (p.expiration * 1000 - Date.now()) / 1000 / 60 / 60 / 24;
 
 				if (p.closed || p.denied) {

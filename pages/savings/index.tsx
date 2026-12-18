@@ -1,8 +1,6 @@
 import SavingsInteractionCard from "@components/PageSavings/SavingsInteractionCard";
 import Head from "next/head";
 import { useEffect, useState } from "react";
-import { RootState, store } from "../../redux/redux.store";
-import { fetchLeadrate, fetchSavings } from "../../redux/slices/savings.slice";
 import { useConnection, useChainId } from "wagmi";
 import AppTitle from "@components/AppTitle";
 import SavingsOverviewCard from "@components/PageSavings/SavingsOverviewCard";
@@ -13,7 +11,8 @@ import SavingsRecentActivitiesTable from "@components/PageSavings/SavingsRecentA
 import { useRouter } from "next/router";
 import { Address, isAddress, zeroAddress } from "viem";
 import ReportsYearlyTable from "@components/PageReports/ReportsSavingsYearlyTable";
-import { useSelector } from "react-redux";
+import { queryClient, useSavingsActivity, useSavingsInfo } from "@data";
+import { formatUnits } from "viem";
 import { formatCurrency, getChain, getChainByName, normalizeAddress } from "@utils";
 import { useSavingsAccounts } from "@hooks";
 import { useAppKitNetwork } from "@reown/appkit/react";
@@ -23,8 +22,7 @@ import { AppKitNetwork } from "@reown/appkit/networks";
 import { WAGMI_CHAINS } from "../../app.config";
 
 export default function SavingsPage() {
-	const { status } = useSelector((state: RootState) => state.savings.savingsInfo);
-	const activities = useSelector((state: RootState) => state.savings.savingsActivity);
+	const savingsInfo = useSavingsInfo();
 	const { address } = useConnection();
 	const router = useRouter();
 	const AppKitNetwork = useAppKitNetwork();
@@ -43,14 +41,11 @@ export default function SavingsPage() {
 	// the amount in the deposit input, shown as projected earnings while no wallet is connected
 	const [previewAmount, setPreviewAmount] = useState(0n);
 
-	const totalBalance = useSelector((state: RootState) => state.savings.savingsInfo.totalBalance);
+	const totalBalance = Number(formatUnits(BigInt(savingsInfo?.totalBalance ?? 0), 18));
+	const activities = useSavingsActivity(account == zeroAddress ? undefined : account);
 	const savingsAddress = normalizeAddress(ADDRESS[mainnet.id].savingsReferral);
-	const saveRate = (status[mainnet.id]?.[savingsAddress]?.rate ?? 0) / 10000;
-
-	useEffect(() => {
-		store.dispatch(fetchLeadrate());
-		store.dispatch(fetchSavings(account == zeroAddress ? undefined : account));
-	}, [account]);
+	const saveRate =
+		(savingsInfo?.modules.find((m) => m.chainId === mainnet.id && normalizeAddress(m.module) === savingsAddress)?.rate ?? 0) / 10000;
 
 	useEffect(() => {
 		if (targetChainName.length > 0) return;
@@ -79,7 +74,7 @@ export default function SavingsPage() {
 
 	const onSuccess = () => {
 		refetch();
-		store.dispatch(fetchSavings(account == zeroAddress ? undefined : account));
+		queryClient.invalidateQueries({ queryKey: ["api", "savings"] });
 	};
 
 	return (

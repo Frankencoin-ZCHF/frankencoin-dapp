@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useSelector } from "react-redux";
 import { formatUnits } from "viem";
 import { PositionQuery } from "@frankencoin/api";
 import Table from "@components/Table";
@@ -9,7 +8,7 @@ import TableBody from "@components/Table/TableBody";
 import TableRow from "@components/Table/TableRow";
 import TableRowEmpty from "@components/Table/TableRowEmpty";
 import AppLink from "@components/AppLink";
-import { RootState } from "../../redux/redux.store";
+import { usePositionIndex } from "@data";
 import { formatCurrency, formatDate, normalizeAddress, shortenAddress } from "@utils";
 
 const HEADERS = ["Position", "Owner", "Minted", "Collateral", "Liq. Price", "Expiration"];
@@ -23,7 +22,7 @@ export default function PositionFamilyTable({ position }: Props) {
 	const [reverse, setReverse] = useState(false);
 
 	const router = useRouter();
-	const all = useSelector((state: RootState) => state.positions.openPositions);
+	const { open: all } = usePositionIndex();
 
 	// every position sharing this original, the original and the current position included
 	const family = useMemo(() => {
@@ -96,7 +95,11 @@ export default function PositionFamilyTable({ position }: Props) {
 
 									{/* Owner */}
 									<div className="text-right" onClick={(e) => e.stopPropagation()}>
-										<AppLink label={shortenAddress(p.owner)} href={`/mypositions?address=${p.owner}`} external={false} />
+										<AppLink
+											label={shortenAddress(p.owner)}
+											href={`/mypositions?address=${p.owner}`}
+											external={false}
+										/>
 									</div>
 
 									{/* Minted */}

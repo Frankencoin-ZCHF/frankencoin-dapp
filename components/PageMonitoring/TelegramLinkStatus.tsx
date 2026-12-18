@@ -1,7 +1,13 @@
 import QRCode from "react-qr-code";
 import AppCard from "@components/AppCard";
 import AppLink from "@components/AppLink";
-import { getBotUrl } from "../../redux/slices/telegram.slice";
+
+const TELEGRAM_BOT_BASE = `https://t.me/${process.env.NEXT_PUBLIC_BOT_NAME ?? "FrankencoinApiBot"}`;
+
+function getBotUrl(address?: string): string {
+	if (address) return `${TELEGRAM_BOT_BASE}?start=${address}`;
+	return TELEGRAM_BOT_BASE;
+}
 
 interface Props {
 	address?: string;

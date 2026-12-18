@@ -1,8 +1,7 @@
 import { Address, formatUnits, zeroAddress } from "viem";
 import TableRow from "../Table/TableRow";
-import { BidsQueryItem, ChallengesId } from "@frankencoin/api";
-import { RootState } from "../../redux/redux.store";
-import { useSelector } from "react-redux";
+import { BidQuery } from "@frankencoin/api";
+import { challengeId, useChallenges, usePositionIndex } from "@data";
 import TokenLogo from "@components/TokenLogo";
 import { formatCurrency, normalizeAddress } from "../../utils/format";
 import { useContractUrl } from "@hooks";
@@ -16,19 +15,18 @@ import AppButtonSecondary from "@components/AppButtonSecondary";
 interface Props {
 	headers: string[];
 	tab: string;
-	bid: BidsQueryItem;
+	bid: BidQuery;
 }
 
 export default function MyPositionsBidsRow({ headers, tab, bid }: Props) {
-	const positions = useSelector((state: RootState) => state.positions.mapping);
-	const challenges = useSelector((state: RootState) => state.challenges.mapping);
+	const { byAddress: positions } = usePositionIndex();
+	const challenges = useChallenges();
 
 	const pid = normalizeAddress(bid.position);
-	const cid = `${pid}-challenge-${bid.number}` as ChallengesId;
 
-	const position = positions.map[pid];
-	const challenge = challenges.map[cid];
-	const url = useContractUrl(position.collateral || zeroAddress);
+	const position = positions[pid];
+	const challenge = challenges.find((c) => challengeId(c) === challengeId(bid));
+	const url = useContractUrl(position?.collateral || zeroAddress);
 	const urlBid = TxUrl(bid.txHash);
 	const account = useConnection();
 	const navigate = useNavigation();
@@ -58,7 +56,7 @@ export default function MyPositionsBidsRow({ headers, tab, bid }: Props) {
 					</AppButtonSecondary>
 				) : (
 					<div className="">
-<AppButton
+						<AppButton
 							className="h-10"
 							disabled={isDisabled}
 							onClick={() => navigate.push(`/monitoring/${normalizeAddress(challenge.position)}/auction/${challenge.number}`)}
@@ -76,9 +74,9 @@ export default function MyPositionsBidsRow({ headers, tab, bid }: Props) {
 					<span className="mr-4 cursor-pointer" onClick={openExplorer}>
 						<TokenLogo currency={position.collateralSymbol} />
 					</span>
-					<span className={`col-span-2 text-md`}>{`${formatCurrency(formatUnits(bid.filledSize, position.collateralDecimals))} ${
-						position.collateralSymbol
-					}`}</span>
+					<span className={`col-span-2 text-md`}>{`${formatCurrency(
+						formatUnits(BigInt(bid.filledSize), position.collateralDecimals)
+					)} ${position.collateralSymbol}`}</span>
 				</div>
 
 				{/* mobile view */}
@@ -86,20 +84,20 @@ export default function MyPositionsBidsRow({ headers, tab, bid }: Props) {
 					<div className="mr-4 cursor-pointer" onClick={openExplorer}>
 						<TokenLogo currency={position.collateralSymbol} />
 					</div>
-					<div className={`col-span-2 text-md`}>{`${formatCurrency(formatUnits(bid.filledSize, position.collateralDecimals))} ${
-						position.collateralSymbol
-					}`}</div>
+					<div className={`col-span-2 text-md`}>{`${formatCurrency(
+						formatUnits(BigInt(bid.filledSize), position.collateralDecimals)
+					)} ${position.collateralSymbol}`}</div>
 				</AppBox>
 			</div>
 
 			{/* Price */}
 			<div className="flex flex-col">
-				<div className="text-md">{formatCurrency(formatUnits(bid.price, 36 - position.collateralDecimals), 2, 2)} ZCHF</div>
+				<div className="text-md">{formatCurrency(formatUnits(BigInt(bid.price), 36 - position.collateralDecimals), 2, 2)} ZCHF</div>
 			</div>
 
 			{/* Bid */}
 			<div className="flex flex-col">
-				<div className="text-md">{`${formatCurrency(formatUnits(bid.bid, 18), 2, 2)} ZCHF`}</div>
+				<div className="text-md">{`${formatCurrency(formatUnits(BigInt(bid.bid), 18), 2, 2)} ZCHF`}</div>
 			</div>
 
 			{/* State */}

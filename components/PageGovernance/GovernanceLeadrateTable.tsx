@@ -2,11 +2,9 @@ import TableHeader from "../Table/TableHead";
 import TableBody from "../Table/TableBody";
 import Table from "../Table";
 import TableRowEmpty from "../Table/TableRowEmpty";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
 import { useEffect, useState } from "react";
-import { LeadrateProposedOpen } from "@frankencoin/api";
-import GovernanceLeadrateRow from "./GovernanceLeadrateRow";
+import { useLeadrateModules } from "@data";
+import GovernanceLeadrateRow, { LeadrateProposedOpen, toOpenProposal } from "./GovernanceLeadrateRow";
 import { mainnet } from "viem/chains";
 
 export default function GovernanceLeadrateTable() {
@@ -15,11 +13,11 @@ export default function GovernanceLeadrateTable() {
 	const [reverse, setReverse] = useState<boolean>(false);
 	const [list, setList] = useState<LeadrateProposedOpen[]>([]);
 
-	const info = useSelector((state: RootState) => state.savings.leadrateInfo);
-	const open = info.open[mainnet.id] || {};
+	const modules = useLeadrateModules();
+	const open = modules.filter((m) => m.chainId === mainnet.id && m.open && m.proposal).map(toOpenProposal);
 
 	const sorted: LeadrateProposedOpen[] = sortFunction({
-		list: Object.values(open),
+		list: open,
 		headers,
 		tab,
 		reverse,

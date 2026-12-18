@@ -7,15 +7,7 @@ import { useEffect, useState } from "react";
 import { useConnection, useReadContract } from "wagmi";
 import { WAGMI_CHAIN, WAGMI_CHAINS, WAGMI_CONFIG } from "../../app.config";
 import { waitForTransactionReceipt, writeContract } from "wagmi/actions";
-import {
-	ADDRESS,
-	BridgedFrankencoinABI,
-	ChainId,
-	ChainIdMain,
-	ChainIdSide,
-	FrankencoinABI,
-	MinterGovernanceABI,
-} from "@frankencoin/zchf";
+import { ADDRESS, BridgedFrankencoinABI, ChainId, ChainIdMain, ChainIdSide, FrankencoinABI, MinterGovernanceABI } from "@frankencoin/zchf";
 import { renderErrorTxToastDecode, TxToast } from "@components/TxToast";
 import { toast } from "react-toastify";
 import TokenInput from "@components/Input/TokenInput";
@@ -23,7 +15,8 @@ import AppLink from "@components/AppLink";
 import AddressInput from "@components/Input/AddressInput";
 import AddressInputChain from "@components/Input/AddressInputChain";
 import { Address, erc20Abi, isAddress, parseUnits, zeroAddress } from "viem";
-import { useFcsBindingProgress, useUserBalance, QUORUM_RATIO } from "@hooks";
+import { useFcsBindingProgress, useUserBalance } from "@hooks";
+import { QUORUM_RATIO } from "@data";
 import { SOCIAL } from "@utils";
 import { mainnet } from "viem/chains";
 import GuardSupportedChain from "@components/Guards/GuardSupportedChain";

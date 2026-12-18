@@ -1,6 +1,5 @@
 import AppCard from "@components/AppCard";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
+import { useLeadrateModule, useLeadrateRates } from "@data";
 import { ADDRESS } from "@frankencoin/zchf";
 import dynamic from "next/dynamic";
 import { LeadrateRateQuery } from "@frankencoin/api";
@@ -15,12 +14,14 @@ const SaveModule = normalizeAddress(ADDRESS[mainnet.id].savingsReferral);
 
 export default function GovernanceLeadrateCurrent() {
 	const chainId = mainnet.id;
-	const rate = useSelector((state: RootState) => state.savings.leadrateRate.rate[chainId]);
-	const rates = useSelector((state: RootState) => state.savings.leadrateRate.list[chainId]);
+	const rateMint = useLeadrateModule(chainId, MintModule)?.rate;
+	const rateSave = useLeadrateModule(chainId, SaveModule)?.rate;
+	const ratesMint = useLeadrateRates({ chainId, module: MintModule });
+	const ratesSave = useLeadrateRates({ chainId, module: SaveModule });
 
 	// @dev: the rate data is missing until /savings/leadrate/rates has loaded, or when that request failed.
 	// The page must degrade to a notice instead of throwing, otherwise the whole governance page unmounts.
-	if (!rate?.[MintModule] || !rate?.[SaveModule] || !rates?.[MintModule] || !rates?.[SaveModule]) {
+	if (!rateMint || !rateSave || ratesMint.length === 0 || ratesSave.length === 0) {
 		return (
 			<AppCard>
 				<div className="flex justify-center text-text-warning">Rate data is currently unavailable.</div>
@@ -34,7 +35,7 @@ export default function GovernanceLeadrateCurrent() {
 		count: 9999999999,
 		blockheight: 9999999999,
 		module: MintModule,
-		approvedRate: rate[MintModule].approvedRate,
+		approvedRate: rateMint.approvedRate,
 		txHash: "0xlatestDefaultEntryMintHash",
 	};
 
@@ -44,12 +45,12 @@ export default function GovernanceLeadrateCurrent() {
 		count: 9999999999,
 		blockheight: 9999999999,
 		module: SaveModule,
-		approvedRate: rate[SaveModule].approvedRate,
+		approvedRate: rateSave.approvedRate,
 		txHash: "0xlatestDefaultEntrySaveHash",
 	};
 
-	const matchingRatesMint = [latestDefaultEntryMint, ...rates[MintModule]];
-	const matchingRatesSave = [latestDefaultEntrySave, ...rates[SaveModule]];
+	const matchingRatesMint = [latestDefaultEntryMint, ...ratesMint];
+	const matchingRatesSave = [latestDefaultEntrySave, ...ratesSave];
 
 	return (
 		<div className="grid grid-cols-1 md:grid-cols-2 gap-2">

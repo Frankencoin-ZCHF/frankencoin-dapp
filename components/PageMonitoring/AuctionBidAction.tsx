@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { PositionQuery, ChallengesQueryItem } from "@frankencoin/api";
+import { PositionQuery, ChallengeQuery } from "@frankencoin/api";
 import { Address, formatUnits, parseEther, parseUnits } from "viem";
 import TokenInput from "@components/Input/TokenInput";
 import AppButton from "@components/AppButton";
@@ -8,8 +8,8 @@ import GuardSupportedChain from "@components/Guards/GuardSupportedChain";
 import { TxToast, renderErrorTxToast } from "@components/TxToast";
 import { ContractUrl, formatBigInt, formatCurrency, normalizeAddress, shortenAddress } from "@utils";
 import { useConnection } from "wagmi";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
+import { usePrices } from "@data";
+import { useNow } from "../../data/auction";
 import { readContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { WAGMI_CHAIN, WAGMI_CONFIG } from "../../app.config";
 import { ADDRESS, FrankencoinABI, MintingHubV1ABI, MintingHubV2ABI } from "@frankencoin/zchf";
@@ -31,7 +31,7 @@ function fmtDate(d: Date): string {
 
 interface Props {
 	position: PositionQuery;
-	challenge: ChallengesQueryItem;
+	challenge: ChallengeQuery;
 	auctionPrice: bigint;
 	onBidSuccess: () => void;
 }
@@ -45,7 +45,8 @@ export default function AuctionBidAction({ position, challenge, auctionPrice, on
 	const { data } = useLiveBlockNumber({ watch: true });
 	const account = useConnection();
 	const chainId = mainnet.id;
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
+	const prices = usePrices();
+	const now = useNow();
 	const marketPriceChf = prices[normalizeAddress(position.collateral)]?.price?.chf;
 
 	useEffect(() => {
@@ -88,11 +89,11 @@ export default function AuctionBidAction({ position, challenge, auctionPrice, on
 	// @dev: only v1 cuts phase1 short at expiration, later versions always grant the full challenge period
 	const phase1Ms = position.version === 1 ? Math.min(timeToExpiration, durationMs) : durationMs;
 	const endTimeMs = startMs + phase1Ms + durationMs; // phase1 + phase2
-	const remainingMs = Math.max(0, endTimeMs - Date.now());
+	const remainingMs = Math.max(0, endTimeMs - now);
 
 	// @dev: during phase1, the hub lets challengers avert their own challenge without paying
 	const isChallenger = account.address !== undefined && normalizeAddress(account.address) === normalizeAddress(challenge.challenger);
-	const isFreeCancel = isChallenger && Date.now() <= startMs + phase1Ms;
+	const isFreeCancel = isChallenger && now <= startMs + phase1Ms;
 
 	const expectedZCHF = isFreeCancel ? 0n : (amount * auctionPrice) / parseEther("1");
 	const affordableSize = isFreeCancel || auctionPrice === 0n ? remainingSize : (userBalance * parseEther("1")) / auctionPrice;
@@ -113,7 +114,7 @@ export default function AuctionBidAction({ position, challenge, auctionPrice, on
 			estimatedBlockStr = data !== undefined ? `#${Number(data).toLocaleString()}` : "—";
 		} else if (remainingMs > 0) {
 			const msUntilMarket = Number((BigInt(remainingMs) * (auctionPrice - marketPriceBigInt)) / auctionPrice);
-			marketReachedAt = fmtDate(new Date(Date.now() + msUntilMarket));
+			marketReachedAt = fmtDate(new Date(now + msUntilMarket));
 			if (data !== undefined) {
 				estimatedBlockStr = `#${Number(data) + Math.round(msUntilMarket / AVG_BLOCK_TIME_MS)}`;
 			}
@@ -199,7 +200,7 @@ export default function AuctionBidAction({ position, challenge, auctionPrice, on
 				<div className="flex justify-between items-center">
 					<span className="text-text-secondary">Initially</span>
 					<span className="text-text-primary font-medium">
-						{formatBigInt(challenge.size, position.collateralDecimals)} {position.collateralSymbol}
+						{formatBigInt(BigInt(challenge.size), position.collateralDecimals)} {position.collateralSymbol}
 					</span>
 				</div>
 				<div className="flex justify-between items-center">

@@ -1,49 +1,40 @@
-import { formatUnits, Hash } from "viem";
+import { formatUnits } from "viem";
 import TableRow from "../Table/TableRow";
 import { formatCurrency } from "../../utils/format";
-import { AnalyticsTransactionLog } from "@frankencoin/api";
-import { useTxUrl } from "@hooks";
-import { TxUrl } from "@utils";
-import AppLink from "@components/AppLink";
+import { AnalyticsDailyLog, AnalyticsProfitLossLog } from "@frankencoin/api";
 
 interface Props {
 	headers: string[];
 	tab: string;
-	log: AnalyticsTransactionLog;
+	log: AnalyticsProfitLossLog;
+	/** totals of the day the entry was logged (the log itself carries none) */
+	daily?: AnalyticsDailyLog;
 }
 
-export default function LogsRow({ headers, tab, log }: Props) {
-	const link = useTxUrl(log.txHash as Hash);
-	const dateArr = new Date(parseInt(log.timestamp) * 1000).toLocaleString().split(", ");
+export default function LogsRow({ headers, tab, log, daily }: Props) {
+	const dateArr = new Date(log.created * 1000).toLocaleString().split(", ");
 	const kindArr = log.kind.split(":");
-
-	const openExplorer = (e: any) => {
-		e.preventDefault();
-		window.open(link, "_blank");
-	};
 
 	return (
 		<TableRow headers={headers} tab={tab}>
-			<div className="cursor-pointer underline md:text-left max-md:text-right" onClick={openExplorer}>
-				<AppLink className="" label={dateArr[0] + " " + dateArr[1]} href={TxUrl(log.txHash as Hash)} external={true} />
-			</div>
+			<div className="md:text-left max-md:text-right">{dateArr[0] + " " + dateArr[1]}</div>
 			<div>
 				<div>{kindArr[0]}</div>
 				<div>{kindArr[1]}</div>
 			</div>
-			<div>{formatCurrency(formatUnits(log.amount, 18))}</div>
+			<div>{formatCurrency(formatUnits(BigInt(log.amount), 18))}</div>
 
 			{/* totals */}
-			<div>{formatCurrency(formatUnits(log.totalEquity, 18 + 6))}M</div>
-			<div>{formatCurrency(formatUnits(log.totalSavings, 18 + 6))}M</div>
+			<div>{formatCurrency(formatUnits(BigInt(daily?.totalEquity ?? 0), 18 + 6))}M</div>
+			<div>{formatCurrency(formatUnits(BigInt(daily?.totalSavings ?? 0), 18 + 6))}M</div>
 
 			{/* FPS */}
-			<div>{formatCurrency(formatUnits(log.fpsPrice, 18))}</div>
-			<div>{formatCurrency(formatUnits(log.fpsTotalSupply, 18 + 3))}k</div>
+			<div>{formatCurrency(formatUnits(BigInt(daily?.fpsPrice ?? 0), 18))}</div>
+			<div>{formatCurrency(formatUnits(BigInt(daily?.fpsTotalSupply ?? 0), 18 + 3))}k</div>
 
 			{/* analytics */}
-			<div>{formatCurrency(formatUnits(log.realizedNetEarnings, 18 + 6))}M</div>
-			<div>{formatCurrency(formatUnits(log.earningsPerFPS, 18))}</div>
+			<div>{formatCurrency(formatUnits(BigInt(daily?.realizedNetEarnings ?? 0), 18 + 6))}M</div>
+			<div>{formatCurrency(formatUnits(BigInt(daily?.earningsPerFPS ?? 0), 18))}</div>
 		</TableRow>
 	);
 }

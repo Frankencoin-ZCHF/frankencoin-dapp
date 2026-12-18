@@ -2,12 +2,12 @@
 
 import React, { ReactNode } from "react";
 import { WAGMI_CONFIG, CONFIG, WAGMI_ADAPTER, WAGMI_METADATA, WAGMI_CHAINS, WAGMI_CHAIN } from "../app.config";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "../data/queryClient";
 import { Config, State, WagmiProvider } from "wagmi";
 import { createAppKit } from "@reown/appkit/react";
 import { AppKitNetwork } from "@reown/appkit/networks";
 
-const queryClient = new QueryClient();
 if (!CONFIG.wagmiId) throw new Error("Project ID is not defined");
 
 const modal = createAppKit({

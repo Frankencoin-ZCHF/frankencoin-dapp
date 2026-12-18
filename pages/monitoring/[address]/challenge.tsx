@@ -3,9 +3,8 @@ import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
 import { Address, parseUnits } from "viem";
 import { normalizeAddress } from "@utils";
-import { useSelector } from "react-redux";
 import { useRouter as useNavigation } from "next/navigation";
-import { RootState } from "../../../redux/redux.store";
+import { queryClient, usePosition, usePrices } from "@data";
 import { mainnet } from "viem/chains";
 import AppCard from "@components/AppCard";
 import AppTitle from "@components/AppTitle";
@@ -21,10 +20,9 @@ export default function PositionChallenge() {
 	const navigate = useNavigation();
 
 	const addressQuery: Address = router.query.address as Address;
-	const positions = useSelector((state: RootState) => state.positions.list.list);
-	const indexedPosition = positions.find((p) => p.position == addressQuery);
+	const indexedPosition = usePosition(addressQuery);
 	const { position } = usePositionLive(indexedPosition);
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
+	const prices = usePrices();
 
 	useEffect(() => {
 		if (isNavigating && position?.position) {
@@ -71,7 +69,14 @@ export default function PositionChallenge() {
 						phase2Ms={phase2Ms}
 						marketPrice={marketPrice}
 					/>
-					<ChallengeAction position={position} onChallengeSuccess={() => setNavigating(true)} />
+					<ChallengeAction
+						position={position}
+						onChallengeSuccess={() => {
+							queryClient.invalidateQueries({ queryKey: ["api", "challenges"] });
+							queryClient.invalidateQueries({ queryKey: ["api", "positions"] });
+							setNavigating(true);
+						}}
+					/>
 				</AppCard>
 			</div>
 		</div>

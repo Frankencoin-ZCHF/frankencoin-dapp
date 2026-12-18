@@ -1,8 +1,7 @@
 import AppCard from "../AppCard";
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
-import { FRANKENCOIN_API_CLIENT } from "../../app.config";
-import { PriceHistoryRatio } from "@frankencoin/api";
+import { useQuery } from "@tanstack/react-query";
+import { collateralRatioHistoryQuery } from "@data";
 import { formatCurrency } from "@utils";
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
@@ -26,15 +25,7 @@ function toPoints(source: { [key: number]: number } | undefined, cutoff: number)
 }
 
 export default function HealthRatio() {
-	const [ratioData, setRatioData] = useState<PriceHistoryRatio | null>(null);
-
-	useEffect(() => {
-		const fetcher = async () => {
-			const response = await FRANKENCOIN_API_CLIENT.get("/prices/history/ratio");
-			setRatioData(response.data as PriceHistoryRatio);
-		};
-		fetcher();
-	}, []);
+	const { data: ratioData } = useQuery(collateralRatioHistoryQuery);
 
 	const cutoff = Date.now() - 365 * 24 * 60 * 60 * 1000;
 	const freeFloatPoints = toPoints(ratioData?.collateralRatioByFreeFloat, cutoff);

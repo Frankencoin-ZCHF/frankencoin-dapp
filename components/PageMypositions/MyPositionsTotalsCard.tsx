@@ -2,8 +2,7 @@ import AppBox from "@components/AppBox";
 import AppCard from "@components/AppCard";
 import DisplayAmount from "@components/DisplayAmount";
 import DisplayLabel from "@components/DisplayLabel";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
+import { usePositionIndex } from "@data";
 import { useConnection } from "wagmi";
 import { useRouter } from "next/router";
 import { Address, zeroAddress } from "viem";
@@ -13,7 +12,7 @@ import { WAGMI_CHAIN } from "../../app.config";
 import { mainnet } from "viem/chains";
 
 export default function MyPositionsTotalsCard() {
-	const positions = useSelector((state: RootState) => state.positions.openPositions);
+	const { open: positions } = usePositionIndex();
 
 	const router = useRouter();
 	const overwrite = router.query.address as Address;

@@ -6,8 +6,7 @@ import AppButton from "@components/AppButton";
 import GuardSupportedChain from "@components/Guards/GuardSupportedChain";
 import { TxToast, renderErrorTxToast } from "@components/TxToast";
 import { formatBigInt, formatCurrency, normalizeAddress } from "@utils";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
+import { usePrices } from "@data";
 import { useConnection } from "wagmi";
 import { readContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { WAGMI_CONFIG } from "../../app.config";
@@ -45,7 +44,7 @@ export default function ForceSellAction({ position, auctionPrice, onBidSuccess }
 	const account = useConnection();
 	const chainId = mainnet.id;
 	const priceDigits = 36 - position.collateralDecimals;
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
+	const prices = usePrices();
 	const marketPriceChf = prices[normalizeAddress(position.collateral)]?.price?.chf;
 
 	useEffect(() => {

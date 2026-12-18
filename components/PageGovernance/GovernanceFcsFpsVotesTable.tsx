@@ -7,7 +7,7 @@ import TableBody from "../Table/TableBody";
 import TableRow from "../Table/TableRow";
 import ChainLogo from "@components/ChainLogo";
 import GovernanceSyncAction from "./GovernanceSyncAction";
-import { QUORUM_RATIO } from "@hooks";
+import { QUORUM_RATIO } from "@data";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBolt } from "@fortawesome/free-solid-svg-icons";
 import { formatCurrency } from "@utils";

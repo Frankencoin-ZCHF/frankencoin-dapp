@@ -1,7 +1,7 @@
 import AppLink from "@components/AppLink";
 import TableRow from "@components/Table/TableRow";
 import { SupportedChains } from "@frankencoin/zchf";
-import { EquityTrade } from "@hooks";
+import { EquityTrade } from "@data";
 import { TxUrl, formatCurrency } from "@utils";
 import { formatUnits, Hash } from "viem";
 

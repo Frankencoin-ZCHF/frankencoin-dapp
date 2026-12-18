@@ -1,16 +1,15 @@
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
 import AppCard from "../AppCard";
 import { formatUnits } from "viem";
 import dynamic from "next/dynamic";
 import { formatCurrency, FormatType, sanitizeChartLabel } from "../../utils/format";
 import { colors } from "../../utils/constant";
 import { useSwapCHFAUStats } from "@hooks";
+import { useAmplifiers, usePositionIndex } from "@data";
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
 export default function DebtAllocation() {
-	const { openPositions } = useSelector((state: RootState) => state.positions);
-	const amplifiers = useSelector((state: RootState) => state.amplifiers.list);
+	const { open: openPositions } = usePositionIndex();
+	const amplifiers = useAmplifiers();
 	const chfauBridge = useSwapCHFAUStats();
 
 	// Aggregate collateral

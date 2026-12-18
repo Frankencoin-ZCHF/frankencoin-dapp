@@ -1,17 +1,12 @@
 import { useEffect, useState } from "react";
-import { useLiveBlockNumber } from "@hooks";
 import Head from "next/head";
 import { useRouter } from "next/router";
-import { Address, parseUnits, zeroAddress } from "viem";
+import { parseUnits } from "viem";
 import { normalizeAddress } from "@utils";
 
-import { readContract } from "wagmi/actions";
-import { WAGMI_CONFIG } from "../../../../app.config";
-import { RootState } from "../../../../redux/redux.store";
-import { useSelector } from "react-redux";
 import { useRouter as useNavigation } from "next/navigation";
-import { ADDRESS, MintingHubV1ABI, MintingHubV2ABI } from "@frankencoin/zchf";
-import { mainnet } from "viem/chains";
+import { auctionState, queryClient, useChallenges, usePosition, usePrices } from "@data";
+import { auctionTimes, useNow } from "../../../../data/auction";
 import AppCard from "@components/AppCard";
 import AppTitle from "@components/AppTitle";
 import AppLink from "@components/AppLink";
@@ -19,40 +14,23 @@ import ChallengeAuctionPriceChart from "@components/PageMonitoring/ChallengeAuct
 import AuctionBidAction from "@components/PageMonitoring/AuctionBidAction";
 
 export default function ChallengePlaceBid() {
-	const [auctionPrice, setAuctionPrice] = useState<bigint>(0n);
 	const [isNavigating, setNavigating] = useState(false);
 
-	const { data } = useLiveBlockNumber({ watch: true });
+	const now = useNow();
 	const router = useRouter();
 	const navigate = useNavigation();
 
-	const chainId = mainnet.id;
-	const addressQuery: Address = normalizeAddress(router.query.address as string);
+	const addressQuery = normalizeAddress(String(router.query.address ?? ""));
 	const indexQuery: string = router.query.index as string;
 
-	const challenges = useSelector((state: RootState) => state.challenges.list.list);
-	const positions = useSelector((state: RootState) => state.positions.list.list);
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
+	const challenges = useChallenges();
+	const prices = usePrices();
 
-	const challenge = challenges.find((c) => c.position == (addressQuery ?? zeroAddress) && String(c.number) == indexQuery);
-	const position = positions.find((p) => normalizeAddress(p.position) === challenge?.position);
+	const challenge = challenges.find((c) => c.position == addressQuery && String(c.number) == indexQuery);
+	const position = usePosition(challenge?.position);
 
-	useEffect(() => {
-		if (position === undefined || challenge === undefined) return;
-
-		const fetchAsync = async () => {
-			const _price = await readContract(WAGMI_CONFIG, {
-				address: position.version === 1 ? ADDRESS[chainId].mintingHubV1 : ADDRESS[chainId].mintingHubV2,
-				chainId,
-				abi: position.version === 1 ? MintingHubV1ABI : MintingHubV2ABI,
-				functionName: "price",
-				args: [parseInt(challenge.number.toString())],
-			});
-			setAuctionPrice(_price);
-		};
-
-		fetchAsync();
-	}, [data, position, challenge, chainId]);
+	// the price moves with every second, so it is computed here and not read from the hub
+	const auctionPrice: bigint = (challenge && auctionState(challenge, position, Math.floor(now / 1000))?.price) ?? 0n;
 
 	useEffect(() => {
 		if (isNavigating) navigate.push("/mypositions");
@@ -80,10 +58,10 @@ export default function ChallengePlaceBid() {
 		);
 	}
 
-	const startMs = parseInt(challenge.start.toString()) * 1000;
-	const durationMs = parseInt(challenge.duration.toString()) * 1000;
-	const timeToExpiration = startMs >= position.expiration * 1000 ? 0 : position.expiration * 1000 - startMs;
-	const phase1Ms = Math.min(timeToExpiration, durationMs);
+	const startMs = challenge.start * 1000;
+	const durationMs = challenge.duration * 1000;
+	const times = auctionTimes(challenge, position);
+	const phase1Ms = times ? (times.declineStart - challenge.start) * 1000 : durationMs;
 	const phase2Ms = durationMs;
 
 	const priceDigits = 36 - position.collateralDecimals;
@@ -123,7 +101,11 @@ export default function ChallengePlaceBid() {
 						position={position}
 						challenge={challenge}
 						auctionPrice={auctionPrice}
-						onBidSuccess={() => setNavigating(true)}
+						onBidSuccess={() => {
+							queryClient.invalidateQueries({ queryKey: ["api", "challenges"] });
+							queryClient.invalidateQueries({ queryKey: ["api", "positions"] });
+							setNavigating(true);
+						}}
 					/>
 				</AppCard>
 			</div>

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { useConnection } from "wagmi";
 import { track } from "../hooks/useAnalytics";
-import { useIndexerStatus } from "../hooks/useIndexerStatus";
+import { useIndexerStatus } from "@data";
 
 const MAIN_ITEMS = [
 	{ to: "/overview", name: "Overview" },

@@ -3,8 +3,7 @@ import TableHeadSearchable, { FilterOption } from "../Table/TableHeadSearchable"
 import TableBody from "../Table/TableBody";
 import Table from "../Table";
 import TableRowEmpty from "../Table/TableRowEmpty";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
+import { useMinters } from "@data";
 import { MinterQuery } from "@frankencoin/api";
 import { useEffect, useMemo, useState } from "react";
 import { ChainId, SupportedChainsMap } from "@frankencoin/zchf";
@@ -50,7 +49,7 @@ export default function GovernanceMintersTable({ length, searchable }: Props) {
 	const [activeStates, setActiveStates] = useState<string[]>([]);
 	const [activeChains, setActiveChains] = useState<string[]>([]);
 
-	const minters = useSelector((state: RootState) => state.ecosystem.frankencoinMinters.list);
+	const minters = useMinters();
 
 	// chains that actually have modules, so every filter option returns something
 	const chainOptions = useMemo(() => Array.from(new Set(minters.map((m) => chainName(m.chainId)))).sort(), [minters]);
@@ -119,7 +118,9 @@ export default function GovernanceMintersTable({ length, searchable }: Props) {
 			)}
 			<TableBody>
 				{list.length == 0 ? (
-					<TableRowEmpty>{searchable && minters.length > 0 ? "No modules match your search." : "There are no proposals yet."}</TableRowEmpty>
+					<TableRowEmpty>
+						{searchable && minters.length > 0 ? "No modules match your search." : "There are no proposals yet."}
+					</TableRowEmpty>
 				) : (
 					list.map((m, idx) => (
 						<GovernanceMintersRow

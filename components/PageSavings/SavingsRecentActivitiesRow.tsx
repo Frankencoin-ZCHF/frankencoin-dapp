@@ -3,6 +3,7 @@ import TableRow from "@components/Table/TableRow";
 import { SavingsActivityQuery } from "@frankencoin/api";
 import { ContractUrl, formatCurrency, getChain, shortenAddress, TxUrl } from "@utils";
 import { formatUnits, Hash } from "viem";
+import { ChainId } from "@frankencoin/zchf";
 
 interface Props {
 	headers: string[];
@@ -18,7 +19,12 @@ export default function SavingsRecentActivitiesRow({ headers, tab, item }: Props
 		<>
 			<TableRow headers={headers} tab={tab} rawHeader={true}>
 				<div className="flex flex-col md:text-left max-md:text-right">
-					<AppLink className="" label={dateStr} href={TxUrl(item.txHash as Hash, getChain(item.chainId))} external={true} />
+					<AppLink
+						className=""
+						label={dateStr}
+						href={TxUrl(item.txHash as Hash, getChain(item.chainId as ChainId))}
+						external={true}
+					/>
 				</div>
 
 				<div className="flex flex-col">{item.kind == "InterestCollected" ? "Interest Collected" : item.kind}</div>

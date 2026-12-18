@@ -4,7 +4,7 @@
  *
  * All values are in ZCHF (= CHF). Fiat conversion happens only when displaying.
  */
-import { FRANKENCOIN_API_CLIENT } from "../app.config";
+import type { AnalyticsDailyLog, LeadrateRateQuery } from "@frankencoin/api";
 
 export interface CalcData {
 	/** [unix seconds, FPS price in ZCHF] weekly samples + the latest day. FCS is priced at the FPS valuation. */
@@ -39,18 +39,7 @@ export interface RoeYear {
 /** first calendar year with a full year of protocol history */
 const ROE_FIRST_YEAR = 2024;
 
-interface DailyLog {
-	timestamp: string;
-	fpsPrice: string;
-	totalSavings: string;
-	totalEquity: string;
-	totalInflow: string;
-	totalOutflow: string;
-}
-interface RateEntry {
-	created: number;
-	approvedRate: number;
-}
+type DailyLog = AnalyticsDailyLog;
 
 const WEEK_S = 7 * 86400;
 /** FCS price history starts after the launch phase (Oct 2023 – Apr 2024), when the price was set by the first capital coming in. */
@@ -58,18 +47,14 @@ const FPS_HISTORY_FROM_S = Date.UTC(2024, 4, 1) / 1000;
 const YEAR_S = 365 * 86400;
 const num = (v: string) => Number(BigInt(v)) / 1e18;
 
-export async function loadCalcData(): Promise<CalcData> {
-	const [logRes, rateRes] = await Promise.all([
-		FRANKENCOIN_API_CLIENT.get<{ logs: DailyLog[] }>("/analytics/dailyLog/json"),
-		FRANKENCOIN_API_CLIENT.get<{ list: Record<string, Record<string, RateEntry[]>> }>("/savings/leadrate/rates"),
-	]);
-	const logs = logRes.data.logs ?? [];
+/** Builds the calculator data from the daily log (`/analytics/daily`) and the lead rate changes (`/savings/leadrate/rates`). */
+export function buildCalcData(logs: DailyLog[], rateList: LeadrateRateQuery[]): CalcData {
 	const fps: [number, number][] = [];
 	const savings: [number, number][] = [];
 	let lastKept = -Infinity;
 	let lastSavings = -Infinity;
 	for (const l of logs) {
-		const ts = Number(l.timestamp);
+		const ts = l.timestamp;
 		if (ts - lastSavings >= WEEK_S) {
 			savings.push([ts, num(l.totalSavings)]);
 			lastSavings = ts;
@@ -81,14 +66,14 @@ export async function loadCalcData(): Promise<CalcData> {
 		}
 	}
 	const last = logs[logs.length - 1];
-	const lastTs = last ? Number(last.timestamp) : null;
+	const lastTs = last ? last.timestamp : null;
 	if (last && fps[fps.length - 1]?.[0] !== lastTs) fps.push([lastTs as number, num(last.fpsPrice)]);
 	if (last && savings[savings.length - 1]?.[0] !== lastTs) savings.push([lastTs as number, num(last.totalSavings)]);
 
 	// Trailing-12-month realised earnings over average equity, as in EquityFPSDetailsCard.
 	let roe12m: number | null = null;
 	if (last && lastTs) {
-		const start = logs.find((l) => Number(l.timestamp) >= lastTs - YEAR_S);
+		const start = logs.find((l) => l.timestamp >= lastTs - YEAR_S);
 		if (start) {
 			const net = (l: DailyLog) => num(l.totalInflow) - num(l.totalOutflow);
 			const avgEquity = (num(start.totalEquity) + num(last.totalEquity)) / 2;
@@ -105,13 +90,13 @@ export async function loadCalcData(): Promise<CalcData> {
 		for (let year = ROE_FIRST_YEAR; year <= new Date().getUTCFullYear(); year++) {
 			const from = Date.UTC(year, 0, 1) / 1000;
 			const to = Date.UTC(year + 1, 0, 1) / 1000;
-			const slice = logs.filter((l) => Number(l.timestamp) >= from && Number(l.timestamp) < to);
+			const slice = logs.filter((l) => l.timestamp >= from && l.timestamp < to);
 			if (slice.length < 2) continue;
 			const first = slice[0];
 			const final = slice[slice.length - 1];
-			const firstTs = Number(first.timestamp);
+			const firstTs = first.timestamp;
 			const complete = to <= nowS;
-			const end = complete ? Number(final.timestamp) : Math.min(nowS, to);
+			const end = complete ? final.timestamp : Math.min(nowS, to);
 			const avgEquity = (num(first.totalEquity) + num(final.totalEquity)) / 2;
 			const years = (end - firstTs) / YEAR_S;
 			if (avgEquity <= 0 || years <= 0) continue;
@@ -126,12 +111,14 @@ export async function loadCalcData(): Promise<CalcData> {
 	if (first && last && logs.length > 1) {
 		const net = (l: DailyLog) => num(l.totalInflow) - num(l.totalOutflow);
 		const avgEquity = (num(first.totalEquity) + num(last.totalEquity)) / 2;
-		const years = (Date.now() / 1000 - Number(first.timestamp)) / YEAR_S;
+		const years = (Date.now() / 1000 - first.timestamp) / YEAR_S;
 		if (avgEquity > 0 && years > 0) roeAll = Math.pow(1 + (net(last) - net(first)) / avgEquity, 1 / years) - 1;
 	}
 
 	// Mainnet savings modules; a newer module supersedes older ones from its first rate on.
-	const modules = Object.values(rateRes.data.list?.["1"] ?? {})
+	const byModule = new Map<string, LeadrateRateQuery[]>();
+	for (const e of rateList) if (e.chainId === 1) byModule.set(e.module, [...(byModule.get(e.module) ?? []), e]);
+	const modules = [...byModule.values()]
 		.map((e) => [...e].sort((a, b) => a.created - b.created))
 		.filter((e) => e.length)
 		.sort((a, b) => a[0].created - b[0].created);

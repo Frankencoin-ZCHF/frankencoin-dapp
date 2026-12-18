@@ -12,8 +12,7 @@ import { readContract } from "wagmi/actions";
 import { formatCurrency, formatDateFromSecs, min, normalizeAddress, shortenAddress, toTimestamp, DISCUSSIONS } from "@utils";
 import DateInput from "@components/Input/DateInput";
 import { WAGMI_CONFIG } from "../../../app.config";
-import { useSelector } from "react-redux";
-import { RootState } from "../../../redux/redux.store";
+import { usePositionIndex, usePrices } from "@data";
 import { ADDRESS } from "@frankencoin/zchf";
 import AppLink from "@components/AppLink";
 import { useContractUrl, usePositionLive, useLiveBlockNumber } from "@hooks";
@@ -57,15 +56,15 @@ export default function PositionBorrow({}) {
 	const addressQuery: Address = router.query.address as Address;
 
 	// price and availability feed the clone transaction, so they are read live rather than taken from the indexer
-	const positions = useSelector((state: RootState) => state.positions.list.list);
-	const indexedPosition = positions.find((p) => p.position == addressQuery);
+	const { byAddress: positions } = usePositionIndex();
+	const indexedPosition = addressQuery ? positions[normalizeAddress(addressQuery)] : undefined;
 	const { position, isLive, error: liveError } = usePositionLive(indexedPosition);
 	const { bestPriceByCollateral, bestInterestByCollateral, bestExpirationByCollateral, bestAvailabilityByCollateral } =
 		useBorrowPositions();
-	const originalPosition = position?.isClone ? positions.find((p) => p.position === position.original) : position;
+	const originalPosition = position?.isClone ? positions[position.original] : position;
 	const originalExpiration = originalPosition?.expiration ?? position?.expiration;
 
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
+	const prices = usePrices();
 
 	useEffect(() => {
 		if (isInit) return;
@@ -133,7 +132,7 @@ export default function PositionBorrow({}) {
 	const priceBigInt = BigInt(position.price);
 	const priceDigit = 36 - position.collateralDecimals;
 	const priceFloat = parseFloat(formatUnits(priceBigInt, priceDigit));
-	const collateralPriceZchf = prices[normalizeAddress(position.collateral)].price.chf || 1;
+	const collateralPriceZchf = prices[normalizeAddress(position.collateral)]?.price?.chf || 1;
 	const reserve = position.reserveContribution / 10 ** 6;
 	const effectiveLTV = (priceFloat * (1 - reserve)) / collateralPriceZchf;
 	const ltvLimit = parseUnits(Math.max(0, (Number(formatUnits(newPrice, priceDigit)) / collateralPriceZchf) * 100).toFixed(6), 6);

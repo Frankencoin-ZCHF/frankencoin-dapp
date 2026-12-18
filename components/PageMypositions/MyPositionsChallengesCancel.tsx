@@ -1,12 +1,11 @@
-import { ChallengesQueryItem, PositionQuery, PositionsQueryObjectArray } from "@frankencoin/api";
+import { ChallengeQuery, PositionQuery } from "@frankencoin/api";
+import { usePositionIndex } from "@data";
 import { useState } from "react";
 import { waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import { WAGMI_CONFIG } from "../../app.config";
 import { toast } from "react-toastify";
 import { formatBigInt, normalizeAddress } from "@utils";
 import { renderErrorTxToast, TxToast } from "@components/TxToast";
-import { RootState } from "../../redux/redux.store";
-import { useSelector } from "react-redux";
 import { Address } from "viem";
 import { useConnection } from "wagmi";
 import AppButton from "@components/AppButton";
@@ -15,13 +14,13 @@ import { track } from "@hooks";
 import { mainnet } from "viem/chains";
 
 interface Props {
-	challenge: ChallengesQueryItem;
+	challenge: ChallengeQuery;
 	hidden?: boolean;
 }
 
 export default function MyPositionsChallengesCancel({ challenge, hidden }: Props) {
 	const [isCancelling, setCancelling] = useState<boolean>(false);
-	const positions: PositionsQueryObjectArray = useSelector((state: RootState) => state.positions.mapping.map);
+	const { byAddress: positions } = usePositionIndex();
 	const account = useConnection();
 	const chainId = mainnet.id;
 	const [isHidden, setHidden] = useState<boolean>(
@@ -32,7 +31,7 @@ export default function MyPositionsChallengesCancel({ challenge, hidden }: Props
 		const pid = normalizeAddress(challenge.position);
 		const p: PositionQuery = positions[pid];
 		const n: number = parseInt(challenge.number.toString());
-		const r = challenge.size - challenge.filledSize;
+		const r = BigInt(challenge.size) - BigInt(challenge.filledSize);
 
 		if (!p) return;
 		if (account.address?.toLowerCase() !== normalizeAddress(challenge.challenger)) return;

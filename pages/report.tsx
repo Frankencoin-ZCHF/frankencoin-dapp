@@ -2,10 +2,11 @@ import Head from "next/head";
 import { useConnection } from "wagmi";
 import AppTitle from "@components/AppTitle";
 import AddressInput from "@components/Input/AddressInput";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { EMPTY_ARRAY, addr, ownerReportQuery, ownerValueLockedQuery, savingsActivityQuery, useMintingUpdates } from "@data";
 import AppCard from "@components/AppCard";
 import { Address, isAddress, zeroAddress } from "viem";
-import { FRANKENCOIN_API_CLIENT } from "../app.config";
 import ReportsSavingsYearlyTable from "@components/PageReports/ReportsSavingsYearlyTable";
 import { useFPSYearlyReport } from "@hooks";
 import ReportsFPSYearlyTable from "@components/PageReports/ReportsFPSYearlyTable";
@@ -14,8 +15,6 @@ import { useRef } from "react";
 import generatePDF, { Margin } from "react-to-pdf";
 import { useRouter } from "next/router";
 import DateInput from "@components/Input/DateInput";
-import { ApiOwnerDebt, ApiOwnerFees, ApiOwnerValueLocked, ApiSavingsActivity } from "@frankencoin/api";
-import { normalizeAddress } from "@utils";
 
 export type OwnerPositionFees = {
 	t: number;
@@ -35,19 +34,15 @@ export type OwnerPositionValueLocked = {
 export default function ReportPage() {
 	const targetRef = useRef<HTMLDivElement>(null); // for pdf print
 	const { address } = useConnection();
-	const [isLoading, setLoading] = useState<boolean>(false);
 	const [isExporting, setExporting] = useState<boolean>(false);
 	const [reportingAddress, setReportingAddress] = useState<string>(address ?? "");
-	const [error, setError] = useState<string>("");
-	const [ownerPositionFees, setOwnerPositionFees] = useState<OwnerPositionFees[]>([]);
-	const [ownerPositionDebt, setOwnerPositionDebt] = useState<OwnerPositionDebt[]>([]);
-	const [ownerPositionValueLocked, setOwnerPositionValueLocked] = useState<OwnerPositionValueLocked[]>([]);
-	const [savings, setSavings] = useState<ApiSavingsActivity>([]);
 
 	const router = useRouter();
 	const overwrite: Address = router.query.address as Address;
 
-	const resolvedAddress = isAddress(reportingAddress) ? normalizeAddress(reportingAddress) : zeroAddress;
+	const isValid = isAddress(reportingAddress);
+	const owner = isValid ? addr(reportingAddress) : undefined;
+	const resolvedAddress = owner ?? zeroAddress;
 	const fpsYearlyReport = useFPSYearlyReport(resolvedAddress);
 
 	useEffect(() => {
@@ -57,63 +52,27 @@ export default function ReportPage() {
 		}
 	}, [overwrite]);
 
-	useEffect(() => {
-		if (reportingAddress == "") {
-			setError("");
-			return;
-		}
+	const ownerReport = useQuery(ownerReportQuery(owner));
+	const valueLocked = useQuery(ownerValueLockedQuery(owner));
+	const feeUpdates = useMintingUpdates({ owner, feePaid: true }, !!owner);
+	const savingsActivity = useQuery(savingsActivityQuery({ account: owner }, !!owner));
 
-		if (!isAddress(reportingAddress)) {
-			setOwnerPositionFees([]);
-			setSavings([]);
-			setError("Invalid Address");
-			return;
-		}
+	const ownerPositionFees = useMemo<OwnerPositionFees[]>(
+		() => (owner ? feeUpdates.updates.map((u) => ({ t: u.created, f: BigInt(u.feePaid) })) : []),
+		[owner, feeUpdates.updates]
+	);
+	const ownerPositionDebt = useMemo<OwnerPositionDebt[]>(
+		() => (owner ? ownerReport.data?.debt ?? [] : []).map((i) => ({ y: i.year, d: BigInt(i.debt) })),
+		[owner, ownerReport.data]
+	);
+	const ownerPositionValueLocked = useMemo<OwnerPositionValueLocked[]>(
+		() => (owner ? valueLocked.data ?? [] : []).map((i) => ({ y: i.year, v: BigInt(i.value) })),
+		[owner, valueLocked.data]
+	);
+	const savings = owner ? savingsActivity.data ?? EMPTY_ARRAY : EMPTY_ARRAY;
 
-		setLoading(true);
-		const fetcher = async () => {
-			try {
-				const responsePositionsFees = await FRANKENCOIN_API_CLIENT.get(`/positions/owner/${reportingAddress}/fees`);
-				setOwnerPositionFees((responsePositionsFees.data as ApiOwnerFees).map((i) => ({ t: i.t, f: BigInt(i.f) })));
-
-				const responsePositionsDebt = await FRANKENCOIN_API_CLIENT.get(`/positions/owner/${reportingAddress}/debt`);
-				const debt = responsePositionsDebt.data as ApiOwnerDebt;
-
-				const yearly: OwnerPositionDebt[] = Object.keys(debt).map((y) => ({
-					y: Number(y),
-					d: BigInt(debt[Number(y)]),
-				}));
-
-				setOwnerPositionDebt(yearly);
-
-				const responsePositionsValueLocked = await FRANKENCOIN_API_CLIENT.get(`/prices/owner/${reportingAddress}/valueLocked`);
-				const value = responsePositionsValueLocked.data as ApiOwnerValueLocked;
-
-				const yearlyValue: OwnerPositionValueLocked[] = Object.keys(value).map((y) => ({
-					y: Number(y),
-					v: BigInt(value[Number(y)]),
-				}));
-
-				setOwnerPositionValueLocked(yearlyValue);
-
-				const responseSavings = await FRANKENCOIN_API_CLIENT.get(`/savings/core/activity/${reportingAddress}`);
-				setSavings(responseSavings.data as ApiSavingsActivity);
-
-				// clear all errors
-				setError("");
-			} catch (error) {
-				console.log(error);
-				if (typeof error == "string") {
-					setError(error);
-				} else {
-					setError("Something did not work correctly");
-				}
-			}
-		};
-
-		fetcher();
-		setLoading(false);
-	}, [reportingAddress]);
+	const hasFailed = ownerReport.isError || valueLocked.isError || savingsActivity.isError;
+	const error = reportingAddress == "" ? "" : !isValid ? "Invalid Address" : hasFailed ? "Something did not work correctly" : "";
 
 	useEffect(() => {
 		if (!isExporting) return;
@@ -161,7 +120,6 @@ export default function ReportPage() {
 						label="Address of Interest"
 						value={reportingAddress}
 						onChange={setReportingAddress}
-						disabled={isLoading}
 						error={error}
 					/>
 				</div>

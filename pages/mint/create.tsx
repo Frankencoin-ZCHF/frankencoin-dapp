@@ -23,9 +23,7 @@ import { useRouter as useNavigation } from "next/navigation";
 import { mainnet } from "viem/chains";
 import GuardSupportedChain from "@components/Guards/GuardSupportedChain";
 import { useRouter } from "next/router";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
-import { PositionQueryV2 } from "@frankencoin/api";
+import { useLeadrateModule, usePositionIndex } from "@data";
 import AppCard from "@components/AppCard";
 import StatRow from "@components/PageMonitoring/StatRow";
 
@@ -70,10 +68,8 @@ export default function PositionCreate({}) {
 	const userBalance = useUserBalance();
 	const router = useRouter();
 	const queryAddress: Address = normalizeAddress(String(router.query.source));
-	const { list } = useSelector((state: RootState) => state.positions.list);
-	const leadratePPM: number | undefined = useSelector(
-		(state: RootState) => state.savings.leadrateRate.rate?.[mainnet.id]?.[normalizeAddress(ADDRESS[mainnet.id].savingsV2)]?.approvedRate
-	);
+	const { all: list } = usePositionIndex();
+	const leadratePPM: number | undefined = useLeadrateModule(mainnet.id, ADDRESS[mainnet.id].savingsV2)?.rate.approvedRate;
 
 	// opening a position reverts if the wallet cannot pay the proposal fee
 	const hasInsufficientFee = !!account.address && userBalance[mainnet.id].frankencoin < parseUnits(proposalFee.toString(), 18);
@@ -102,10 +98,12 @@ export default function PositionCreate({}) {
 
 	useEffect(() => {
 		if (isInit) return;
-		else setIsInit(true);
+		// @dev: positions are loaded asynchronously, wait for them before seeding the form
+		if (list.length == 0) return;
+		setIsInit(true);
 
 		if (isAddress(queryAddress)) {
-			const getPosition = list.find((i) => normalizeAddress(i.position) === queryAddress) as PositionQueryV2;
+			const getPosition = list.find((i) => normalizeAddress(i.position) === queryAddress);
 			if (getPosition == null) return;
 
 			// Collateral
@@ -115,7 +113,7 @@ export default function PositionCreate({}) {
 
 			// Financial Terms
 			setLimitAmount(BigInt(getPosition.limitForClones));
-			setInterest(BigInt(getPosition.riskPremiumPPM));
+			setInterest(BigInt(getPosition.riskPremiumPPM ?? 0));
 			// skipping maturity, default: 12M
 
 			// Liquidation

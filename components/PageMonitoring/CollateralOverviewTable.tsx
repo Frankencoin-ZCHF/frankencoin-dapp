@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
-import { useSelector } from "react-redux";
 import { useConnection, useReadContracts } from "wagmi";
 import { Address, erc20Abi, formatUnits, zeroAddress } from "viem";
-import { RootState } from "../../redux/redux.store";
+import { useAmplifiers, usePositionIndex, usePrices } from "@data";
 import { calcOverviewStats } from "../../utils/collateralStats";
 import Table from "../Table";
 import TableBody from "../Table/TableBody";
@@ -15,6 +14,7 @@ import AppBox from "@components/AppBox";
 import { FilterOption } from "@components/Table/TableHeadSearchable";
 import { useSwapCHFAUStats, useAmplifierOverviewStats, CollateralOverviewStat } from "@hooks";
 import { useRouter } from "next/navigation";
+import { ChainId } from "@frankencoin/zchf";
 import { amplifierPageLink } from "../../utils/amplifierConstants";
 
 const headers = ["Collateral", "Open Debt", "Avail. Debt", "Max Debt", "Locked Collateral"];
@@ -49,16 +49,16 @@ export default function CollateralOverviewTable() {
 
 	const router = useRouter();
 	const { address: walletAddress } = useConnection();
-	const { list, openPositionsByCollateral } = useSelector((state: RootState) => state.positions);
-	const { coingecko } = useSelector((state: RootState) => state.prices);
+	const { all, openByCollateral: openPositionsByCollateral } = usePositionIndex();
+	const coingecko = usePrices();
 	const chfauBridge = useSwapCHFAUStats();
-	const amplifiers = useSelector((state: RootState) => state.amplifiers.list);
+	const amplifiers = useAmplifiers();
 	const amplifierStats = useAmplifierOverviewStats();
 
 	const positionStats = useMemo(
-		() => calcOverviewStats(openPositionsByCollateral, list.list, coingecko),
+		() => calcOverviewStats(openPositionsByCollateral, all, coingecko),
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[openPositionsByCollateral, list.list, coingecko]
+		[openPositionsByCollateral, all, coingecko]
 	);
 
 	const stats = useMemo(
@@ -70,7 +70,10 @@ export default function CollateralOverviewTable() {
 	const bridgeSwapUrls: Record<string, string> = {
 		[normalizeAddress(chfauBridge.bridgeAddress)]: chfauBridge.swapUrl,
 		...Object.fromEntries(
-			amplifiers.map((a) => [normalizeAddress(a.address), amplifierPageLink({ address: a.address, chainId: a.chainId })])
+			amplifiers.map((a) => [
+				normalizeAddress(a.address),
+				amplifierPageLink({ address: a.address as Address, chainId: a.chainId as ChainId }),
+			])
 		),
 	};
 

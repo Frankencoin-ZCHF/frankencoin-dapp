@@ -1,8 +1,9 @@
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
 import AppCard from "../AppCard";
 import { formatUnits } from "viem";
 import dynamic from "next/dynamic";
+import { useAmplifiers, usePositionIndex } from "@data";
+import { ChainId } from "@frankencoin/zchf";
+import { Address } from "viem";
 import { formatCurrency, FormatType } from "../../utils/format";
 import TokenLogo from "@components/TokenLogo";
 import { amplifierPageLink } from "../../utils/amplifierConstants";
@@ -29,8 +30,8 @@ function getWindows(now: Date): { label: string; end: number }[] {
 }
 
 export default function MintOutstanding() {
-	const { openPositions } = useSelector((state: RootState) => state.positions);
-	const amplifiers = useSelector((state: RootState) => state.amplifiers.list);
+	const { open: openPositions } = usePositionIndex();
+	const amplifiers = useAmplifiers();
 
 	const positionMints = openPositions.map((p) => ({
 		link: `/monitoring/${p.position}`,
@@ -43,7 +44,7 @@ export default function MintOutstanding() {
 	// Amplifiers must be unwound by their expiration as well, so their debt belongs on the
 	// trajectory. Swap bridges do not: expiring only stops them, it forces no repayment.
 	const amplifierMints = amplifiers.map((a) => ({
-		link: amplifierPageLink({ address: a.address, chainId: a.chainId }),
+		link: amplifierPageLink({ address: a.address as Address, chainId: a.chainId as ChainId }),
 		coll: a.usdSymbol,
 		label: `${a.usdSymbol} Amplifier`,
 		mint: BigInt(a.totalBorrowed),

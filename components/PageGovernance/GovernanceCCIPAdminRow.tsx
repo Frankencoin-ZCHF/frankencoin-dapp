@@ -1,7 +1,7 @@
 import TableRow from "../Table/TableRow";
 import AppLink from "@components/AppLink";
 import { ChainId, SupportedChain, SupportedChainsMap } from "@frankencoin/zchf";
-import { ApiCCIPProposal } from "../../redux/slices/bridge.types";
+import { CcipProposal } from "@data";
 import { ContractUrl, getChainByChainSelector, shortenAddress, TxUrl } from "@utils";
 import { Address, Hash } from "viem";
 import GovernanceCCIPAdminDenyAction from "./GovernanceCCIPAdminDenyAction";
@@ -10,7 +10,7 @@ import GovernanceCCIPAdminEnactAction from "./GovernanceCCIPAdminEnactAction";
 interface Props {
 	headers: string[];
 	tab: string;
-	proposal: ApiCCIPProposal;
+	proposal: CcipProposal;
 }
 
 const TYPE_LABEL: Record<string, string> = {
@@ -20,7 +20,7 @@ const TYPE_LABEL: Record<string, string> = {
 	AdminTransfer: "Admin Transfer",
 };
 
-function StatusCell({ proposal }: { proposal: ApiCCIPProposal }) {
+function StatusCell({ proposal }: { proposal: CcipProposal }) {
 	const chain = SupportedChainsMap[proposal.chainId as ChainId] as SupportedChain;
 	if (proposal.status === "Denied" || proposal.status === "Enacted") {
 		return (
@@ -39,7 +39,7 @@ function StatusCell({ proposal }: { proposal: ApiCCIPProposal }) {
 	return <span>{countdown}</span>;
 }
 
-function TypeCell({ proposal }: { proposal: ApiCCIPProposal }) {
+function TypeCell({ proposal }: { proposal: CcipProposal }) {
 	let detail: string | null = null;
 	if (proposal.details) {
 		try {

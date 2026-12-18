@@ -2,7 +2,8 @@ import AppLink from "@components/AppLink";
 import TableRow from "@components/Table/TableRow";
 import { SavingsBalance } from "@frankencoin/api";
 import { ContractUrl, formatCurrency, getChain, shortenAddress } from "@utils";
-import { formatUnits } from "viem";
+import { Address, formatUnits } from "viem";
+import { ChainId } from "@frankencoin/zchf";
 
 interface Props {
 	headers: string[];
@@ -13,7 +14,7 @@ interface Props {
 export default function SavingsRankedBalancesRow({ headers, tab, item }: Props) {
 	const dateArr: string[] = new Date(item.updated * 1000).toDateString().split(" ");
 	const dateStr: string = `${dateArr[2]} ${dateArr[1]} ${dateArr[3]}`;
-	const chainName = getChain(item.chainId).name;
+	const chainName = getChain(item.chainId as ChainId).name;
 
 	return (
 		<>
@@ -22,8 +23,8 @@ export default function SavingsRankedBalancesRow({ headers, tab, item }: Props) 
 
 				<AppLink
 					className=""
-					label={shortenAddress(item.account)}
-					href={ContractUrl(item.account, getChain(item.chainId))}
+					label={shortenAddress(item.account as Address)}
+					href={ContractUrl(item.account as Address, getChain(item.chainId as ChainId))}
 					external={true}
 				/>
 				<div className="flex flex-col">{chainName}</div>

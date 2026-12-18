@@ -3,9 +3,8 @@ import TableHeadSearchable, { FilterOption } from "../Table/TableHeadSearchable"
 import TableBody from "../Table/TableBody";
 import Table from "../Table";
 import TableRowEmpty from "../Table/TableRowEmpty";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
-import { PositionQueryV2, PriceQueryObjectArray } from "@frankencoin/api";
+import { PositionQuery, PriceQuery } from "@frankencoin/api";
+import { usePrices } from "@data";
 import { Address, erc20Abi, formatUnits, zeroAddress } from "viem";
 import { mainnet } from "viem/chains";
 import { useMemo, useState } from "react";
@@ -27,9 +26,9 @@ export default function BorrowTable() {
 	const chfauBridge = useSwapCHFAUStats();
 	const { uniqueByCollateral, sortedByCollateral } = useBorrowPositions();
 
-	const { coingecko } = useSelector((state: RootState) => state.prices);
+	const coingecko = usePrices();
 
-	const uniquePositions: PositionQueryV2[] = Object.values(uniqueByCollateral);
+	const uniquePositions: PositionQuery[] = Object.values(uniqueByCollateral);
 
 	const bridgeMap: Record<string, SwapVCHFStatsReturn> = {
 		[normalizeAddress(chfauBridge.bridgeAddress)]: chfauBridge,
@@ -46,7 +45,7 @@ export default function BorrowTable() {
 		return map;
 	}, [sortedByCollateral]);
 
-	const sorted: PositionQueryV2[] = sortPositions(
+	const sorted: PositionQuery[] = sortPositions(
 		[...uniquePositions, chfauBridge.asBorrowPosition],
 		coingecko,
 		headers,
@@ -145,13 +144,13 @@ export default function BorrowTable() {
 }
 
 function sortPositions(
-	list: PositionQueryV2[],
-	prices: PriceQueryObjectArray,
+	list: PositionQuery[],
+	prices: Record<Address, PriceQuery>,
 	headers: string[],
 	tab: string,
 	reverse: boolean,
 	totalDebtByCollateral: Record<string, number> = {}
-): PositionQueryV2[] {
+): PositionQuery[] {
 	const sorting = [...list];
 
 	if (tab === headers[0]) {
@@ -164,9 +163,9 @@ function sortPositions(
 	} else if (tab === headers[1]) {
 		// sort for LTV, nominal LTV = liquidation price / market price
 		sorting.sort((a, b) => {
-			const calc = function (p: PositionQueryV2) {
+			const calc = function (p: PositionQuery) {
 				const liqPrice: number = parseFloat(formatUnits(BigInt(p.price), 36 - p.collateralDecimals));
-				const price: number = prices[normalizeAddress(p.collateral)].price.chf || 1;
+				const price: number = prices[normalizeAddress(p.collateral)]?.price?.chf || 1;
 				return liqPrice / price;
 			};
 			return calc(b) - calc(a); // default: decrease
@@ -174,7 +173,7 @@ function sortPositions(
 	} else if (tab === headers[2]) {
 		// sort for Interest, effI = interest / (1 - reserve)
 		sorting.sort((a, b) => {
-			const calc = function (p: PositionQueryV2) {
+			const calc = function (p: PositionQuery) {
 				const r: number = p.reserveContribution / 1000000;
 				const i: number = p.annualInterestPPM / 1000000;
 				return (i / (1 - r)) * 1000000;

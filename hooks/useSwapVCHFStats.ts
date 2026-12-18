@@ -7,9 +7,8 @@ import { ADDRESS, StablecoinBridgeV1ABI, StablecoinBridgeV2ABI } from "@frankenc
 
 export type BridgeAbi = typeof StablecoinBridgeV1ABI | typeof StablecoinBridgeV2ABI;
 import { mainnet, type Chain } from "viem/chains";
-import { useSelector } from "react-redux";
-import { RootState } from "../redux/redux.store";
-import { PositionQuery, PositionQueryV2, PriceQuery } from "@frankencoin/api";
+import { usePrices } from "@data";
+import { PositionQuery, PriceQuery } from "@frankencoin/api";
 
 export type CollateralOverviewStat = {
 	original: PositionQuery;
@@ -74,7 +73,7 @@ export type SwapVCHFStatsReturn = {
 	bridgeLimit: bigint;
 	bridgeHorizon: bigint;
 	// rich objects
-	asBorrowPosition: PositionQueryV2;
+	asBorrowPosition: PositionQuery;
 	asCollateralOverview: CollateralOverviewStat;
 };
 
@@ -85,7 +84,7 @@ export const useSwapVCHFStats = (): SwapVCHFStatsReturn => {
 	const chainId = mainnet.id;
 	const { address } = useConnection();
 	const account = address || "0x0";
-	const { coingecko } = useSelector((state: RootState) => state.prices);
+	const coingecko = usePrices();
 
 	const other = ADDRESS[chainId].vchfToken;
 	const bridge = ADDRESS[chainId].stablecoinBridgeVCHF;
@@ -132,11 +131,11 @@ export const useSwapVCHFStats = (): SwapVCHFStatsReturn => {
 	// price: liquidation price = 1:1, expressed with PRICE_DIGIT = 36 - VCHF_DECIMALS trailing zeros
 	const priceStr = String(parseUnits("1", PRICE_DIGIT));
 
-	const asBorrowPosition: PositionQueryV2 = {
+	const asBorrowPosition: PositionQuery = {
+		chainId,
 		version: 2,
 		position: bridge as Address,
 		owner: zeroAddress,
-		zchf: zchfAddress,
 		collateral: vchfAddress,
 		price: priceStr,
 		created: 0,
@@ -144,6 +143,7 @@ export const useSwapVCHFStats = (): SwapVCHFStatsReturn => {
 		isClone: false,
 		denied: false,
 		denyDate: 0,
+		updated: 0,
 		closed: false,
 		original: bridge as Address,
 		parent: bridge as Address,
@@ -155,9 +155,6 @@ export const useSwapVCHFStats = (): SwapVCHFStatsReturn => {
 		cooldown: 0,
 		expiration: Number(bridgeHorizon),
 		challengePeriod: 0,
-		zchfName: "Frankencoin",
-		zchfSymbol: "ZCHF",
-		zchfDecimals: 18,
 		collateralName: "VNX Franc",
 		collateralSymbol: "VCHF",
 		collateralDecimals: VCHF_DECIMALS,

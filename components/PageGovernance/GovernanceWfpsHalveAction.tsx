@@ -8,7 +8,8 @@ import { ADDRESS, FPSWrapperABI } from "@frankencoin/zchf";
 import AppButton from "@components/AppButton";
 import GuardSupportedChain from "@components/Guards/GuardSupportedChain";
 import { renderErrorTxToastDecode, TxToast } from "@components/TxToast";
-import { track, useVotingPowers, useDelegationHelpers, QUORUM_RATIO } from "@hooks";
+import { track, useVotingPowers, useDelegationHelpers } from "@hooks";
+import { QUORUM_RATIO } from "@data";
 import { WAGMI_CONFIG } from "../../app.config";
 
 // halveHoldingDuration() is gated by Equity.checkQualified — the FPS ledger specifically, not FCS —

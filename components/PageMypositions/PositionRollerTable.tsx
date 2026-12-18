@@ -2,9 +2,8 @@ import TableHeader from "../Table/TableHead";
 import TableBody from "../Table/TableBody";
 import Table from "../Table";
 import TableRowEmpty from "../Table/TableRowEmpty";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
-import { PositionQuery, PriceQueryObjectArray } from "@frankencoin/api";
+import { PositionQuery, PriceQuery } from "@frankencoin/api";
+import { useActiveChallenges, usePositionIndex, usePrices } from "@data";
 import { Address, formatUnits } from "viem";
 import { normalizeAddress } from "../../utils/format";
 import { useEffect, useState } from "react";
@@ -81,13 +80,13 @@ export default function PositionRollerTable({ position, challengeSize }: Positio
 		};
 	}, [position.position, position.minted, position.reserveContribution]);
 
-	const positions = useSelector((state: RootState) => state.positions.list.list);
-	const challengesPosMap = useSelector((state: RootState) => state.challenges.positions.map);
-	const prices = useSelector((state: RootState) => state.prices.coingecko);
+	const { all: positions } = usePositionIndex();
+	const activeChallenges = useActiveChallenges();
+	const prices = usePrices();
 
 	const matchingPositions = positions.filter((p) => {
 		const pid: Address = normalizeAddress(p.position);
-		const isChallenged: boolean = (challengesPosMap[pid] || []).filter((c) => c.status == "Active").length > 0;
+		const isChallenged: boolean = activeChallenges.some((c) => normalizeAddress(c.position) === pid);
 		return (
 			p.version == 2 &&
 			normalizeAddress(p.collateral) === normalizeAddress(position.collateral) &&
@@ -194,7 +193,7 @@ function uniqueTargets(targets: PositionQuery[], source: PositionQuery): Positio
 
 type SortPositions = {
 	positions: PositionQuery[];
-	prices: PriceQueryObjectArray;
+	prices: Record<Address, PriceQuery>;
 	headers: string[];
 	tab: string;
 	reverse: boolean;

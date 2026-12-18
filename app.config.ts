@@ -1,11 +1,9 @@
 "use client";
 
-import { ApolloClient, InMemoryCache } from "@apollo/client";
 import { cookieStorage, createStorage, http } from "@wagmi/core";
 import { injected, coinbaseWallet, safe } from "@wagmi/connectors";
 import { mainnet, polygon, Chain, arbitrum, optimism, avalanche, gnosis, sonic, base, AppKitNetwork } from "@reown/appkit/networks";
 import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
-import axios from "axios";
 import { Address } from "viem";
 import { normalizeAddress } from "./utils/format";
 import { SupportedChains } from "@frankencoin/zchf";
@@ -38,17 +36,6 @@ export const CONFIG: ConfigEnv = {
 
 console.log("YOU ARE USING THIS CONFIG PROFILE:");
 console.log(CONFIG);
-
-// PONDER CLIENT
-export const PONDER_CLIENT = new ApolloClient({
-	uri: CONFIG.ponder,
-	cache: new InMemoryCache(),
-});
-
-// FRANKENCOIN API CLIENT
-export const FRANKENCOIN_API_CLIENT = axios.create({
-	baseURL: CONFIG.api,
-});
 
 // WAGMI CONFIG
 export const WAGMI_CHAIN = SupportedChains["mainnet"];

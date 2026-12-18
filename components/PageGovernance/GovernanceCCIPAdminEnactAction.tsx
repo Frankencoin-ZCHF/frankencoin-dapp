@@ -9,14 +9,14 @@ import { Address, Chain } from "viem";
 import { ADDRESS, CCIPAdminABI, ChainId, SupportedChainsMap } from "@frankencoin/zchf";
 import GuardSupportedChain from "@components/Guards/GuardSupportedChain";
 import { shortenString } from "@utils";
-import { ApiCCIPProposal } from "../../redux/slices/bridge.types";
+import { CcipProposal } from "@data";
 
 interface Props {
-	proposal: ApiCCIPProposal;
+	proposal: CcipProposal;
 	disabled?: boolean;
 }
 
-function buildEnactCall(proposal: ApiCCIPProposal): { functionName: string; args: unknown[] } | null {
+function buildEnactCall(proposal: CcipProposal): { functionName: string; args: unknown[] } | null {
 	if (!proposal.details) return null;
 	try {
 		const d = JSON.parse(proposal.details);

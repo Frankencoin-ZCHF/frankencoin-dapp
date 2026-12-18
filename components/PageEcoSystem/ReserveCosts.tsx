@@ -1,15 +1,13 @@
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
 import AppCard from "../AppCard";
 import { formatUnits, parseEther, parseUnits } from "viem";
 import dynamic from "next/dynamic";
+import { usePositionIndex } from "@data";
 import { formatCurrency, sanitizeChartLabel } from "../../utils/format";
 import { colors } from "../../utils/constant";
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
 export default function ReserveCosts() {
-	const { openPositions } = useSelector((state: RootState) => state.positions);
-	const { fpsInfo } = useSelector((state: RootState) => state.ecosystem);
+	const { open: openPositions } = usePositionIndex();
 
 	// Aggregate collateral
 	const mintedByCollateral = new Map<string, bigint>();

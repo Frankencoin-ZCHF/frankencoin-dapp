@@ -1,8 +1,7 @@
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
 import { formatUnits } from "viem";
 import AppCard from "../AppCard";
 import dynamic from "next/dynamic";
+import { useDailyLog, useMarketChart } from "@data";
 const ApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
 const toDailyValues = (data: [number, number][]) => {
@@ -47,16 +46,16 @@ type MarketChartProps = {
 export default function MarketChart({ coin = "frankencoin", symbol = "ZCHF" }: MarketChartProps) {
 	const isPegged = coin === "frankencoin";
 	const timestamp = Date.now() - 20 * 24 * 3600 * 1000;
-	const { marketChart } = useSelector((state: RootState) => state.prices);
-	const dailyLogs = useSelector((state: RootState) => state.dashboard.dailyLog.logs);
+	const marketChart = useMarketChart();
+	const dailyLogs = useDailyLog();
 
 	const now = Date.now();
 	const priceList = extendToNow(
-		toDailyValues(marketChart[coin].prices).filter((i) => i["0"] > timestamp),
+		toDailyValues(marketChart?.[coin].prices ?? []).filter((i) => i["0"] > timestamp),
 		now
 	);
 	const volumeList = toDailyBars(
-		marketChart[coin].total_volumes.filter((i) => i[0] > timestamp),
+		(marketChart?.[coin].total_volumes ?? []).filter((i) => i[0] > timestamp),
 		timestamp,
 		now
 	);
@@ -67,8 +66,8 @@ export default function MarketChart({ coin = "frankencoin", symbol = "ZCHF" }: M
 		: extendToNow(
 				dailyLogs
 					.map((entry): [number, number] => [
-						parseFloat(entry.timestamp) * 1000,
-						Math.round(parseFloat(formatUnits(entry.fpsPrice, 16))) / 100,
+						entry.timestamp * 1000,
+						Math.round(parseFloat(formatUnits(BigInt(entry.fpsPrice), 16))) / 100,
 					])
 					.filter((i) => i[0] > timestamp),
 				now

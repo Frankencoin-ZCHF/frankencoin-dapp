@@ -10,7 +10,8 @@ import AppButtonSecondary from "@components/AppButtonSecondary";
 import { Address, formatUnits } from "viem";
 import { ADDRESS, GovernanceSenderABI, MainnetVotesABI } from "@frankencoin/zchf";
 import GuardSupportedChain from "@components/Guards/GuardSupportedChain";
-import { track, VotingSystem } from "@hooks";
+import { track } from "@hooks";
+import { VotingSystem } from "@data";
 import { mainnet } from "viem/chains";
 
 interface Props {

@@ -7,15 +7,11 @@ import GovernanceLeadrateTable from "@components/PageGovernance/GovernanceLeadra
 import GovernanceLeadrateCurrent from "@components/PageGovernance/GovernanceLeadrateCurrent";
 import AppTitle from "@components/AppTitle";
 import AppLink from "@components/AppLink";
-import { useEffect } from "react";
-import { store } from "../../redux/redux.store";
-import { fetchLeadrate } from "../../redux/slices/savings.slice";
 import GovernanceMintersPropose from "@components/PageGovernance/GovernanceMintersPropose";
 import GovernanceCCIPBridgesTable from "@components/PageGovernance/GovernanceCCIPBridgesTable";
 import GovernanceCCIPAdminTable from "@components/PageGovernance/GovernanceCCIPAdminTable";
 import GovernanceFloatingSharesChart from "@components/PageGovernance/GovernanceFloatingSharesChart";
 import GovernanceFcsMilestoneSteps from "@components/PageGovernance/GovernanceFcsMilestoneSteps";
-import { fetchBridge } from "../../redux/slices/bridge.slice";
 import { useChainId } from "wagmi";
 import { ADDRESS, ChainIdSide, ChainSide } from "@frankencoin/zchf";
 
@@ -37,11 +33,6 @@ export default function Governance() {
 	const tmToken = normalizeAddress(chainId === 1 ? ADDRESS[1].frankencoin : ADDRESS[chainId as ChainIdSide].ccipBridgedFrankencoin);
 	const tokenmanagerHref = `https://tokenmanager.chain.link/dashboard/${tmSlug},${tmToken}`;
 
-	useEffect(() => {
-		store.dispatch(fetchLeadrate());
-		store.dispatch(fetchBridge());
-	}, []);
-
 	return (
 		<>
 			<Head>
@@ -51,10 +42,10 @@ export default function Governance() {
 			<AppTitle title="Governance">
 				<div className="text-text-secondary">
 					Frankencoin governance is veto-based rather than majority-vote: proposals like new collateral types pass automatically
-					after a grace period unless a qualified holder vetoes them. Veto power is gained by holding 2% of the lower-level {" "}
-					<AppLink className="inline" label="Frankencoin Pool Shares (FPS)" href="/governance/fps" external={false} /> or{" "}
-					1% of the newer <AppLink className="inline" label="Frankencoin Shares (FCS)" href="/governance/fcs" external={false} />
-					{" "}on a time-weighted basis. FCS are backed 1:1 by FPS and FPS can be converted into FCS at any time.
+					after a grace period unless a qualified holder vetoes them. Veto power is gained by holding 2% of the lower-level{" "}
+					<AppLink className="inline" label="Frankencoin Pool Shares (FPS)" href="/governance/fps" external={false} /> or 1% of
+					the newer <AppLink className="inline" label="Frankencoin Shares (FCS)" href="/governance/fcs" external={false} /> on a
+					time-weighted basis. FCS are backed 1:1 by FPS and FPS can be converted into FCS at any time.
 				</div>
 			</AppTitle>
 

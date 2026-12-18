@@ -1,9 +1,7 @@
 // FPS
-export * from "./useEquityTrades";
 export * from "./useFPSAverageStats";
 export * from "./useFcsBindingProgress";
 export * from "./useFPSYearlyReport";
-export * from "./useFPSHolders";
 export * from "./useFPSStats";
 export * from "./useFCSStats";
 
@@ -12,7 +10,6 @@ export * from "./useSwapVCHFStats";
 export * from "./useSwapCHFAUStats";
 
 export * from "./useLocalStorage";
-export * from "./useDelegationQuery";
 export * from "./useVotingPowers";
 export * from "./useTokenData";
 export * from "./useUserBalance";
@@ -33,7 +30,6 @@ export * from "./useForexRate";
 export * from "./useMigrationTokenBalances";
 export * from "./useMigrationQuotes";
 export * from "./useVaultBalances";
-export * from "./useSavingsReferrerMappings";
 export * from "./useSavingsAccounts";
 
 export * from "./usePositionLive";

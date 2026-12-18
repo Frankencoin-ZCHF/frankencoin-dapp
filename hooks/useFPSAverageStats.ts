@@ -2,7 +2,7 @@ import { useReadContracts } from "wagmi";
 import { decodeBigIntCall } from "@utils";
 import { ADDRESS, EquityABI, FCSABI } from "@frankencoin/zchf";
 import { mainnet } from "viem/chains";
-import { VotingSystem } from "./useDelegationQuery";
+import { VotingSystem } from "@data";
 
 // Governance.sol: QUORUM = 200 (2%) on the already-deployed FPS Equity contract (immutable, predates
 // the rename), vs. 100 (1%) on FCS's freshly-deployed MainnetVotes/BridgedVotes.

@@ -3,15 +3,15 @@ import TableBody from "../Table/TableBody";
 import TableHeader from "../Table/TableHead";
 import TableRowEmpty from "../Table/TableRowEmpty";
 import { useMemo, useState } from "react";
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
+import { useQuery } from "@tanstack/react-query";
+import { ccipProposalsQuery, EMPTY_ARRAY } from "@data";
 import GovernanceCCIPAdminRow from "./GovernanceCCIPAdminRow";
 
 const STATUS_OPTIONS = ["All", "Pending", "Enacted", "Denied"];
 
 export default function GovernanceCCIPAdminTable() {
-	const proposals = useSelector((state: RootState) => state.bridge.proposals);
-	const loaded = useSelector((state: RootState) => state.bridge.loaded);
+	const { data, isFetched: loaded } = useQuery(ccipProposalsQuery);
+	const proposals = data ?? EMPTY_ARRAY;
 
 	const headers = ["Date", "Proposer", "Chain", "Type", "Status"];
 	const [tab, setTab] = useState(headers[0]);

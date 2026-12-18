@@ -1,16 +1,21 @@
-import { useSelector } from "react-redux";
-import { RootState } from "../../redux/redux.store";
+import { challengeId, useBids, useChallenges } from "@data";
 import MonitoringAllChallengesRow from "./MonitoringAllChallengesRow";
 import { useMemo } from "react";
-import { BidsQueryItem, ChallengesQueryItem } from "@frankencoin/api";
+import { BidQuery, ChallengeQuery } from "@frankencoin/api";
 
 export default function MonitoringAllChallengesTable() {
-	const challenges = useSelector((state: RootState) => state.challenges.list.list);
-	const bidsByChallenges = useSelector((state: RootState) => state.bids.challenges.map);
+	const challenges = useChallenges();
+	const bids = useBids();
+
+	const bidsByChallenges = useMemo(() => {
+		const map: Record<string, BidQuery[]> = {};
+		for (const b of bids) (map[challengeId(b)] ??= []).push(b);
+		return map;
+	}, [bids]);
 
 	const sorted = useMemo(() => {
 		return [...challenges].sort((a, b) => {
-			return parseInt(b.start.toString()) - parseInt(a.start.toString());
+			return b.start - a.start;
 		});
 	}, [challenges]);
 
@@ -22,9 +27,9 @@ export default function MonitoringAllChallengesTable() {
 
 	return (
 		<div className="flex flex-col gap-4">
-			{sorted.map((challenge: ChallengesQueryItem) => {
-				const bids: BidsQueryItem[] = bidsByChallenges[challenge.id] ?? [];
-				return <MonitoringAllChallengesRow key={challenge.id} challenge={challenge} bids={bids} />;
+			{sorted.map((challenge: ChallengeQuery) => {
+				const challengeBids: BidQuery[] = bidsByChallenges[challengeId(challenge)] ?? [];
+				return <MonitoringAllChallengesRow key={challengeId(challenge)} challenge={challenge} bids={challengeBids} />;
 			})}
 		</div>
 	);
