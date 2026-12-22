@@ -97,8 +97,8 @@ export const WAGMI_CONFIG = WAGMI_ADAPTER.wagmiConfig;
 
 // MINT POSITION BLACKLIST
 export const MINT_POSITION_BLACKLIST: Address[] = [
-	"0x98725eE62833096C1c9bE26001F3cDA9a6241EF3",
-	"0x7FF29064edc935571f89266607eAA0b5a51b795d",
+	"0x6a7FB6975f2F4DEfA6Df02b4ca4A768Bd02e7937",
+	"0x557995b06c83b4C303b5FAc45f074283AE50b818",
 ];
 export const POSITION_BLACKLISTED = (addr: Address): boolean => {
 	return MINT_POSITION_BLACKLIST.some((p) => normalizeAddress(p) === normalizeAddress(addr));
