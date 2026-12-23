@@ -29,7 +29,7 @@ export default function TransferInteractionCard() {
 	const isMainnetChain = chainId == mainnet.id;
 
 	const userBalance = useUserBalance();
-	const balance = userBalance[chainId as ChainId].frankencoin;
+	const balance = userBalance[chainId as ChainId]?.frankencoin ?? 0n;
 
 	const [recipient, setRecipient] = useState<string>((router.query.recipient as string) ?? "");
 	const [recipientChainName, setRecipientChainName] = useState<string>((router.query.chain as string) ?? WAGMI_CHAIN.name);

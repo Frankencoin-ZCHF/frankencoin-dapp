@@ -8,7 +8,7 @@ import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
 import axios from "axios";
 import { Address } from "viem";
 import { normalizeAddress } from "./utils/format";
-import { SupportedChains } from "@frankencoin/zchf";
+import { ChainId, ChainIdSide, SupportedChains } from "@frankencoin/zchf";
 
 export type ConfigEnv = {
 	verbose: boolean;
@@ -50,9 +50,16 @@ export const FRANKENCOIN_API_CLIENT = axios.create({
 	baseURL: CONFIG.api,
 });
 
+// RETIRED CHAINS
+// @dev: the CCIP bridges to these chains are disconnected. @frankencoin/zchf still lists them, so the app filters
+// them out here. Loop over WAGMI_CHAINS or ACTIVE_CHAIN_IDS; use SupportedChainsMap only to name a chain on old records.
+export const RETIRED_CHAIN_IDS: number[] = [avalanche.id, sonic.id];
+
 // WAGMI CONFIG
 export const WAGMI_CHAIN = SupportedChains["mainnet"];
-export const WAGMI_CHAINS = Object.values(SupportedChains);
+export const WAGMI_CHAINS = Object.values(SupportedChains).filter((c) => !RETIRED_CHAIN_IDS.includes(c.id));
+export const ACTIVE_CHAIN_IDS = WAGMI_CHAINS.map((c) => c.id) as ChainId[];
+export const ACTIVE_SIDE_CHAIN_IDS = ACTIVE_CHAIN_IDS.filter((id) => id !== mainnet.id) as ChainIdSide[];
 export const WAGMI_METADATA = {
 	name: "Frankencoin",
 	description: "Frankencoin Frontend Application",
@@ -67,9 +74,7 @@ export const WAGMI_ADAPTER = new WagmiAdapter({
 		[optimism.id]: http(`https://opt-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
 		[arbitrum.id]: http(`https://arb-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
 		[base.id]: http(`https://base-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
-		[avalanche.id]: http(`https://avax-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
 		[gnosis.id]: http(`https://gnosis-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
-		[sonic.id]: http(`https://sonic-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
 	},
 	batch: {
 		multicall: {

@@ -1,7 +1,7 @@
 import { useConnection, useReadContracts } from "wagmi";
 import { decodeBigIntCall } from "@utils";
-import { ADDRESS, BridgedFrankencoinABI, ChainId, EquityABI, FrankencoinABI } from "@frankencoin/zchf";
-import { arbitrum, avalanche, base, gnosis, mainnet, optimism, polygon, sonic } from "viem/chains";
+import { ADDRESS, BridgedFrankencoinABI, ChainIdMain, ChainIdSide, EquityABI, FrankencoinABI } from "@frankencoin/zchf";
+import { arbitrum, base, gnosis, mainnet, optimism, polygon } from "viem/chains";
 import { Address, zeroAddress } from "viem";
 
 export type ChainBalance = {
@@ -9,7 +9,8 @@ export type ChainBalance = {
 	equity?: bigint; // optional if not all chains return equity
 };
 
-export type UserBalance = Record<ChainId, ChainBalance>;
+// @dev: side chain entries are optional, the retired chains (see RETIRED_CHAIN_IDS) are not read
+export type UserBalance = Record<ChainIdMain, ChainBalance> & Partial<Record<ChainIdSide, ChainBalance>>;
 
 export const useUserBalance = (account?: Address): UserBalance => {
 	const { address } = useConnection();
@@ -64,22 +65,8 @@ export const useUserBalance = (account?: Address): UserBalance => {
 				args: [account],
 			},
 			{
-				address: ADDRESS[avalanche.id].ccipBridgedFrankencoin,
-				chainId: avalanche.id,
-				abi: BridgedFrankencoinABI,
-				functionName: "balanceOf",
-				args: [account],
-			},
-			{
 				address: ADDRESS[gnosis.id].ccipBridgedFrankencoin,
 				chainId: gnosis.id,
-				abi: BridgedFrankencoinABI,
-				functionName: "balanceOf",
-				args: [account],
-			},
-			{
-				address: ADDRESS[sonic.id].ccipBridgedFrankencoin,
-				chainId: sonic.id,
 				abi: BridgedFrankencoinABI,
 				functionName: "balanceOf",
 				args: [account],
@@ -104,14 +91,8 @@ export const useUserBalance = (account?: Address): UserBalance => {
 		[base.id]: {
 			frankencoin: data ? decodeBigIntCall(data[5]) : BigInt(0),
 		},
-		[avalanche.id]: {
-			frankencoin: data ? decodeBigIntCall(data[6]) : BigInt(0),
-		},
 		[gnosis.id]: {
-			frankencoin: data ? decodeBigIntCall(data[7]) : BigInt(0),
-		},
-		[sonic.id]: {
-			frankencoin: data ? decodeBigIntCall(data[8]) : BigInt(0),
+			frankencoin: data ? decodeBigIntCall(data[6]) : BigInt(0),
 		},
 	};
 };

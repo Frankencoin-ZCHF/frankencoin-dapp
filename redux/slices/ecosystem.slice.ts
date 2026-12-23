@@ -2,7 +2,6 @@ import { createSlice, Dispatch } from "@reduxjs/toolkit";
 import { CONFIG, FRANKENCOIN_API_CLIENT } from "../../app.config";
 import { showErrorToast } from "@utils";
 import {
-	DispatchApiEcosystemCollateralPositions,
 	DispatchApiEcosystemCollateralStats,
 	DispatchApiEcosystemFpsInfo,
 	DispatchApiEcosystemFrankencoinInfo,
@@ -12,7 +11,6 @@ import {
 	EcosystemState,
 } from "./ecosystem.types";
 import {
-	ApiEcosystemCollateralPositions,
 	ApiEcosystemCollateralStats,
 	ApiEcosystemFpsInfo,
 	ApiEcosystemFrankencoinInfo,
@@ -26,7 +24,6 @@ export const initialState: EcosystemState = {
 	error: null,
 	loaded: false,
 
-	collateralPositions: {},
 	collateralStats: { num: 0, addresses: [], totalValueLocked: { usd: 0, chf: 0 }, map: {} },
 	fpsInfo: {
 		erc20: { decimals: 0, name: "", symbol: "" },
@@ -67,11 +64,6 @@ export const slice = createSlice({
 		},
 
 		// -------------------------------------
-		// SET Collateral Positions
-		setCollateralPositions: (state, action: { payload: ApiEcosystemCollateralPositions }) => {
-			state.collateralPositions = action.payload;
-		},
-
 		// SET Collateral Stats
 		setCollateralStats: (state, action: { payload: ApiEcosystemCollateralStats }) => {
 			state.collateralStats = action.payload;
@@ -108,7 +100,6 @@ export const fetchEcosystem =
 	async (
 		dispatch: Dispatch<
 			| DispatchBoolean
-			| DispatchApiEcosystemCollateralPositions
 			| DispatchApiEcosystemCollateralStats
 			| DispatchApiEcosystemFpsInfo
 			| DispatchApiEcosystemFrankencoinInfo
@@ -122,9 +113,6 @@ export const fetchEcosystem =
 		try {
 			// ---------------------------------------------------------------
 			// Query raw data from backend api
-			const response1 = await FRANKENCOIN_API_CLIENT.get("/ecosystem/collateral/positions");
-			dispatch(slice.actions.setCollateralPositions(response1.data as ApiEcosystemCollateralPositions));
-
 			const response2 = await FRANKENCOIN_API_CLIENT.get("/ecosystem/collateral/stats");
 			dispatch(slice.actions.setCollateralStats(response2.data as ApiEcosystemCollateralStats));
 

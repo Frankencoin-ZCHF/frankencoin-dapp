@@ -4,8 +4,8 @@ import TableHeader from "../Table/TableHead";
 import TableRowEmpty from "../Table/TableRowEmpty";
 import { useEffect, useMemo, useState } from "react";
 import { readContract } from "wagmi/actions";
-import { WAGMI_CONFIG } from "../../app.config";
-import { ADDRESS, ChainId, SupportedChainIds, SupportedChainsMap } from "@frankencoin/zchf";
+import { ACTIVE_CHAIN_IDS, WAGMI_CONFIG } from "../../app.config";
+import { ADDRESS, ChainId, SupportedChainsMap } from "@frankencoin/zchf";
 import GovernanceCCIPBridgesRow from "./GovernanceCCIPBridgesRow";
 import { mainnet } from "viem/chains";
 import { getChainByChainSelector } from "@utils";
@@ -94,7 +94,7 @@ export default function GovernanceCCIPBridgesTable() {
 	useEffect(() => {
 		const fetcher = async () => {
 			const results = await Promise.allSettled(
-				SupportedChainIds.map(async (chainId) => {
+				ACTIVE_CHAIN_IDS.map(async (chainId) => {
 					const pool = ADDRESS[chainId].ccipTokenPool;
 					const selectors = await readContract(WAGMI_CONFIG, {
 						address: pool,
@@ -148,7 +148,7 @@ export default function GovernanceCCIPBridgesTable() {
 		fetcher();
 	}, []);
 
-	const sourceChainNames = useMemo(() => SupportedChainIds.map((id) => SupportedChainsMap[id].name), []);
+	const sourceChainNames = useMemo(() => ACTIVE_CHAIN_IDS.map((id) => SupportedChainsMap[id].name), []);
 	const destinationChainNames = useMemo(() => {
 		const names = new Set<string>();
 		for (const p of pairs) {

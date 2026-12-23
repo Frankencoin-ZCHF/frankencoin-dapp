@@ -303,7 +303,7 @@ export default function OverviewDashboard() {
 						{ name: "ZCHF in circulation", color: CHART_BLUE },
 					]}
 					stats={[
-						{ value: supply ? `${short(supply)} ZCHF` : null, label: "in circulation on eight chains" },
+						{ value: supply ? `${short(supply)} ZCHF` : null, label: "in circulation on six chains" },
 						{ value: collateralChf ? `${short(collateralChf)} ZCHF` : null, label: "collateral in open positions" },
 					]}
 				>

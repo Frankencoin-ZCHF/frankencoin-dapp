@@ -12,10 +12,9 @@ import {
 	ChainId,
 	EquityABI,
 	SupportedChain,
-	SupportedChainIds,
 	SupportedChainsMap,
 } from "@frankencoin/zchf";
-import { WAGMI_CONFIG } from "../../../../app.config";
+import { ACTIVE_CHAIN_IDS, WAGMI_CONFIG } from "../../../../app.config";
 import { ContractUrl, getChainByChainSelector, shortenAddress } from "@utils";
 import AppTitle from "@components/AppTitle";
 import AppCard from "@components/AppCard";
@@ -119,7 +118,7 @@ export default function CCIPRateLimitPage() {
 	useEffect(() => {
 		const fetcher = async () => {
 			const results = await Promise.allSettled(
-				SupportedChainIds.map(async (chainId) => {
+				ACTIVE_CHAIN_IDS.map(async (chainId) => {
 					const pool = ADDRESS[chainId].ccipTokenPool;
 					const selectors = await readContract(WAGMI_CONFIG, {
 						address: pool,

@@ -20,14 +20,10 @@ export const initialState: PositionsState = {
 
 	list: { num: 0, list: [] },
 	mapping: { num: 0, addresses: [], map: {} },
-	requests: { num: 0, addresses: [], map: {} },
 	owners: { num: 0, owners: [], map: {} },
 
 	openPositions: [],
 	closedPositions: [],
-	deniedPositioins: [],
-	originalPositions: [],
-	openPositionsByOriginal: [],
 	openPositionsByCollateral: [],
 };
 
@@ -59,12 +55,6 @@ export const slice = createSlice({
 			state.mapping = action.payload;
 		},
 
-		// -------------------------------------
-		// SET REQUESTS LIST
-		setRequestsList: (state, action: { payload: ApiPositionsMapping }) => {
-			state.requests = action.payload;
-		},
-
 		// SET OWNERS POSITIOS
 		setOwnersPositions: (state, action: { payload: ApiPositionsOwners }) => {
 			state.owners = action.payload;
@@ -79,21 +69,6 @@ export const slice = createSlice({
 		// SET CLOSED POSITIONS
 		setClosedPositions: (state, action: { payload: PositionQuery[] }) => {
 			state.closedPositions = action.payload;
-		},
-
-		// SET DENIED POSITIONS
-		setDeniedPositions: (state, action: { payload: PositionQuery[] }) => {
-			state.deniedPositioins = action.payload;
-		},
-
-		// SET ORIGINAL POSITIONS
-		setOriginalPositions: (state, action: { payload: PositionQuery[] }) => {
-			state.originalPositions = action.payload;
-		},
-
-		// SET OPEN POSITIONS BY ORIGINAL
-		setOpenPositionsByOriginal: (state, action: { payload: PositionQuery[][] }) => {
-			state.openPositionsByOriginal = action.payload;
 		},
 
 		// SET OPEN POSITIONS BY COLLATERAL
@@ -134,9 +109,6 @@ export const fetchPositionsList =
 			const response2 = await FRANKENCOIN_API_CLIENT.get("/positions/owners");
 			dispatch(slice.actions.setOwnersPositions(response2.data as ApiPositionsOwners));
 
-			const response3 = await FRANKENCOIN_API_CLIENT.get("/positions/requests");
-			dispatch(slice.actions.setRequestsList(response3.data as ApiPositionsMapping));
-
 			// ---------------------------------------------------------------
 			// filter positions and dispatch
 			const listArray = response1.data.list as PositionQuery[];
@@ -145,18 +117,13 @@ export const fetchPositionsList =
 			);
 			const collateralAddresses = openPositions.map((position) => position.collateral).filter(uniqueValues);
 
-			// const requestedPositions = collateralAddresses.map((con) => listArray.filter((position) => position.collateral == con));
-			const closedPositioins = listArray.filter((position) => position.closed);
-			const deniedPositioins = listArray.filter((position) => position.denied);
-			const originalPositions = openPositions.filter((position) => position.isOriginal);
-			const openPositionsByOriginal = originalPositions.map((o) => openPositions.filter((p) => p.original == o.original));
-			const openPositionsByCollateral = collateralAddresses.map((con) => openPositions.filter((position) => position.collateral == con));
+			const closedPositions = listArray.filter((position) => position.closed);
+			const openPositionsByCollateral = collateralAddresses.map((con) =>
+				openPositions.filter((position) => position.collateral == con)
+			);
 
 			dispatch(slice.actions.setOpenPositions(openPositions));
-			dispatch(slice.actions.setClosedPositions(closedPositioins));
-			dispatch(slice.actions.setDeniedPositions(deniedPositioins));
-			dispatch(slice.actions.setOriginalPositions(originalPositions));
-			dispatch(slice.actions.setOpenPositionsByOriginal(openPositionsByOriginal));
+			dispatch(slice.actions.setClosedPositions(closedPositions));
 			dispatch(slice.actions.setOpenPositionsByCollateral(openPositionsByCollateral));
 		} catch (error) {
 			// ---------------------------------------------------------------
