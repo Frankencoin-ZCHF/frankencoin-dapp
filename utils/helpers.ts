@@ -1,5 +1,5 @@
 import { Hash } from "viem";
-import { ADDRESS, ChainId, SupportedChain, SupportedChains } from "@frankencoin/zchf";
+import { ADDRESS, ChainId, SupportedChain, SupportedChains, SupportedChainsMap } from "@frankencoin/zchf";
 import { CONFIG, WAGMI_CHAIN, WAGMI_CHAINS } from "../app.config";
 import path from "path";
 import { toast } from "react-toastify";
@@ -34,7 +34,8 @@ export const getChainByName = (name: string) => {
 export const getChainByChainSelector = (selector: string | bigint) => {
 	const keys = Object.keys(ADDRESS);
 	const chainId = keys.find((v, idx) => ADDRESS[Number(v) as ChainId].chainSelector == selector);
-	return getChain(Number(chainId) as ChainId);
+	// @dev: resolves retired chains too, it names chains on old records (transfers, bridge lanes, proposals)
+	return (SupportedChainsMap[Number(chainId) as ChainId] as SupportedChain | undefined) ?? WAGMI_CHAIN;
 };
 
 export function showErrorToast({ module, message, error }: { module?: string; message: string; error: unknown }) {

@@ -8,14 +8,10 @@ export type PositionsState = {
 
 	list: ApiPositionsListing;
 	mapping: ApiPositionsMapping;
-	requests: ApiPositionsMapping;
 	owners: ApiPositionsOwners;
 
 	openPositions: PositionQuery[];
 	closedPositions: PositionQuery[];
-	deniedPositioins: PositionQuery[];
-	originalPositions: PositionQuery[];
-	openPositionsByOriginal: PositionQuery[][];
 	openPositionsByCollateral: PositionQuery[][];
 };
 

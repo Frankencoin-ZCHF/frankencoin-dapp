@@ -1,12 +1,4 @@
-import {
-	ApiLeadrateInfo,
-	ApiLeadrateProposed,
-	ApiLeadrateRate,
-	ApiSavingsActivity,
-	ApiSavingsBalance,
-	ApiSavingsInfo,
-	ApiSavingsRanked,
-} from "@frankencoin/api";
+import { ApiLeadrateInfo, ApiLeadrateRate, ApiSavingsActivity, ApiSavingsInfo } from "@frankencoin/api";
 
 // --------------------------------------------------------------------------------
 export type SavingsState = {
@@ -15,12 +7,9 @@ export type SavingsState = {
 	leadrateLoaded: boolean;
 	leadrateInfo: ApiLeadrateInfo;
 	leadrateRate: ApiLeadrateRate;
-	leadrateProposed: ApiLeadrateProposed;
 
 	savingsLoaded: boolean;
 	savingsInfo: ApiSavingsInfo;
-	savingsBalance: ApiSavingsBalance;
-	savingsRanked: ApiSavingsRanked;
 	savingsActivity: ApiSavingsActivity;
 };
 
@@ -40,24 +29,9 @@ export type DispatchApiLeadrateRate = {
 	payload: ApiLeadrateRate;
 };
 
-export type DispatchApiLeadrateProposed = {
-	type: string;
-	payload: ApiLeadrateProposed;
-};
-
 export type DispatchApiSavingsInfo = {
 	type: string;
 	payload: ApiSavingsInfo;
-};
-
-export type DispatchApiSavingsBalance = {
-	type: string;
-	payload: ApiSavingsBalance;
-};
-
-export type DispatchApiSavingsRanked = {
-	type: string;
-	payload: ApiSavingsRanked;
 };
 
 export type DispatchApiSavingsActivity = {

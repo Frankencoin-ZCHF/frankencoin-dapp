@@ -197,7 +197,7 @@ export default function GovernanceMintersPropose({}: Props) {
 						onChange={() => {}}
 						digit={0}
 						error={
-							account.address != undefined && userBal[chainId].frankencoin < feeWei ? `Not enough ZCHF on ${chain.name}` : ""
+							account.address != undefined && (userBal[chainId]?.frankencoin ?? 0n) < feeWei ? `Not enough ZCHF on ${chain.name}` : ""
 						}
 						disabled={true}
 						placeholder="Amount"

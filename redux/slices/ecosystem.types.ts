@@ -1,5 +1,4 @@
 import {
-	ApiEcosystemCollateralPositions,
 	ApiEcosystemCollateralStats,
 	ApiEcosystemFpsInfo,
 	ApiEcosystemFrankencoinInfo,
@@ -12,7 +11,6 @@ export type EcosystemState = {
 	error: string | null;
 	loaded: boolean;
 
-	collateralPositions: ApiEcosystemCollateralPositions;
 	collateralStats: ApiEcosystemCollateralStats;
 	fpsInfo: ApiEcosystemFpsInfo;
 	frankencoinInfo: ApiEcosystemFrankencoinInfo;
@@ -24,11 +22,6 @@ export type EcosystemState = {
 export type DispatchBoolean = {
 	type: string;
 	payload: Boolean;
-};
-
-export type DispatchApiEcosystemCollateralPositions = {
-	type: string;
-	payload: ApiEcosystemCollateralPositions;
 };
 
 export type DispatchApiEcosystemCollateralStats = {
