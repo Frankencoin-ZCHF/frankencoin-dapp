@@ -42,11 +42,10 @@ export default function StartPage() {
 
 			<OverviewDashboard />
 
-			<div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+			<div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
 				{[
 					{ label: "Audits", value: "8 audits by 4 firms", href: "https://frankencoin.com/security#audits" },
 					{ label: "Legal", value: "Swiss law & MiCAR", href: "https://frankencoin.com/compliance" },
-					{ label: "Reserves", value: "Every position on-chain", href: "/monitoring?tab=health" },
 					{ label: "Cover", value: "Optional de-peg insurance", href: "https://frankencoin.com/insurance" },
 				].map((t) => (
 					<Link

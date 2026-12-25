@@ -5,9 +5,19 @@ import { formatUnits, zeroAddress } from "viem";
 import { mainnet } from "viem/chains";
 import { ADDRESS } from "@frankencoin/zchf";
 import AppCard from "@components/AppCard";
+import AppLink from "@components/AppLink";
 import BuyZchf from "@components/BuyZchf";
 import { formatCurrency } from "@utils";
-import { addr, useCollateralStats, useFpsInfo, useFrankencoinInfo, usePositionIndex, usePrices, useSavingsInfo } from "@data";
+import {
+	addr,
+	useCollateralStats,
+	useFpsInfo,
+	useFrankencoinInfo,
+	useLeadrateModule,
+	usePositionIndex,
+	usePrices,
+	useSavingsInfo,
+} from "@data";
 import { track, useBackingHistory, useCalcData, useFCSStats, useOwnedPositions, useSavingsAccounts, useZchfWalletBalance } from "@hooks";
 import AppTitle from "@components/AppTitle";
 import { CHART_BLUE, CHART_GREEN, CollateralBars, Legend, TimeChart, YearBars, shortAmount as short } from "./OverviewChart";
@@ -88,11 +98,13 @@ interface PanelProps {
 	aside?: ReactNode;
 	stats?: Stat[];
 	note?: string;
+	/** the page with the details, linked at the bottom right */
+	link: { label: string; href: string };
 	children: ReactNode;
 }
 
 /** One protocol chart: the current figure as the headline, its history below, a few figures underneath. */
-function Panel({ label, value, caption, legend, aside, stats, note, children }: PanelProps) {
+function Panel({ label, value, caption, legend, aside, stats, note, link, children }: PanelProps) {
 	return (
 		<AppCard className="p-5 md:p-6 flex flex-col gap-5 min-w-0">
 			<div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
@@ -116,7 +128,10 @@ function Panel({ label, value, caption, legend, aside, stats, note, children }: 
 					))}
 				</div>
 			) : null}
-			{note ? <div className="text-xs text-text-secondary">{note}</div> : null}
+			<div className="flex items-end justify-between gap-4 text-xs">
+				<div className="text-text-secondary">{note}</div>
+				<AppLink label={link.label} href={link.href} icon className="shrink-0" />
+			</div>
 		</AppCard>
 	);
 }
@@ -157,7 +172,7 @@ export default function OverviewDashboard() {
 	const yearly = accounts.reduce((s, a) => s + a.yearlyInterest, 0n);
 
 	// borrowing: open positions with debt, across the protocol and for this owner
-	const { all: positions } = usePositionIndex();
+	const { all: positions, openByCollateral, byAddress } = usePositionIndex();
 	const owned = useOwnedPositions();
 	const prices = usePrices();
 	const weighted = (list: typeof positions) => {
@@ -187,6 +202,12 @@ export default function OverviewDashboard() {
 	);
 	const lowest = offered.length ? Math.min(...offered.map((p) => p.annualInterestPPM)) / 1_000_000 : null;
 
+	// the governance rate every loan starts from, and what a cbBTC loan costs relative to the amount paid out,
+	// i.e. without the reserve: the figure the Borrow table shows
+	const baseRatePPM = useLeadrateModule(mainnet.id, ADDRESS[mainnet.id].savingsV2)?.rate.approvedRate;
+	const cbBtc = offered.filter((p) => p.collateralSymbol == "cbBTC");
+	const cbBtcRate = cbBtc.length ? Math.min(...cbBtc.map((p) => p.annualInterestPPM / (1_000_000 - p.reserveContribution))) : null;
+
 	// FCS
 	const fcs = useFCSStats();
 	const fcsValue = (fcs.fcsAsk * fcs.fcsBalance) / 10n ** 18n;
@@ -197,19 +218,30 @@ export default function OverviewDashboard() {
 	// the savings chart starts with the first recorded savings rate; before that there is no rate to show
 	const savingsFrom = (calc?.rates[0]?.[0] ?? 0) * 1000;
 	const savingsHistory = (calc?.savings ?? []).map(([t, v]) => [t * 1000, v] as [number, number]).filter(([t]) => t >= savingsFrom);
-	const rateHistory = (calc?.rates ?? []).map(([t, r]) => [t * 1000, r * 100] as [number, number]);
-	if (rateHistory.length && savingsHistory.length)
-		rateHistory.push([savingsHistory[savingsHistory.length - 1][0], rateHistory[rateHistory.length - 1][1]]);
+	// the rate in force at each savings data point: the chart's shared tooltip needs both series on the same dates
+	const rateHistory = savingsHistory.map(([t]) => {
+		const rate = calc?.rates.filter(([from]) => from * 1000 <= t).at(-1)?.[1] ?? 0;
+		return [t, rate * 100] as [number, number];
+	});
 	const priceHistory = (calc?.fps ?? []).map(([t, v]) => [t * 1000, v] as [number, number]);
 	const roeYears = calc?.roeYears ?? [];
 	const [fcsView, setFcsView] = useState<"price" | "roe">("price");
 	// what the wallet's idle ZCHF would earn in a year if it were saved, null when there is none
 	const missedYearly = zchf.total > 0n && saveRate ? num(zchf.total) * saveRate : null;
-	const backingRatio = lastBacking ? lastBacking.collateral / lastBacking.supply : null;
-	const collaterals = (collateralStats?.collaterals ?? [])
-		.map((c) => ({ symbol: c.symbol, collateral: c.totalValueLocked?.chf ?? 0, minted: c.totalMinted ?? 0 }))
-		.filter((c) => c.collateral > 0 && c.minted > 0)
-		.sort((a, b) => b.collateral - a.collateral)
+	const backingRatio = lastBacking ? lastBacking.freeFloatRatio : null;
+	// Clones share the limit of their original, so the limit of a collateral is the sum over the originals behind its
+	// open positions. It can be borrowed as long as one of these has not expired, even if the original itself is closed
+	// (the API's `totalLimit` leaves closed originals out). Beyond that, only the outstanding debt counts.
+	const collaterals = openByCollateral
+		.map((group) => {
+			const usable = group.filter((p) => p.start < nowS && p.expiration > nowS);
+			const originals = [...new Set(usable.map((p) => addr(p.original)))];
+			const minted = group.reduce((s, p) => s + num(BigInt(p.minted)), 0);
+			const limit = originals.reduce((s, o) => s + num(BigInt(byAddress[o]?.limitForClones ?? 0)), 0);
+			return { symbol: group[0].collateralSymbol, minted, limit: Math.max(limit, minted) };
+		})
+		.filter((c) => c.minted > 0)
+		.sort((a, b) => b.limit - a.limit || b.minted - a.minted)
 		.slice(0, 6);
 
 	return (
@@ -296,14 +328,15 @@ export default function OverviewDashboard() {
 			<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
 				<Panel
 					label="Backing"
+					link={{ label: "System health", href: "/monitoring?tab=health" }}
 					value={backingRatio === null ? null : pct(backingRatio, 0)}
-					caption="collateral value against all ZCHF in circulation"
+					caption="free float collateralization"
 					legend={[
 						{ name: "Collateral value", color: CHART_GREEN },
-						{ name: "ZCHF in circulation", color: CHART_BLUE },
+						{ name: "Total supply", color: CHART_BLUE },
 					]}
 					stats={[
-						{ value: supply ? `${short(supply)} ZCHF` : null, label: "in circulation on six chains" },
+						{ value: supply ? `${short(supply)} ZCHF` : null, label: "in circulation on eight chains" },
 						{ value: collateralChf ? `${short(collateralChf)} ZCHF` : null, label: "collateral in open positions" },
 					]}
 				>
@@ -316,7 +349,7 @@ export default function OverviewDashboard() {
 								format: (v) => short(v),
 							},
 							{
-								name: "ZCHF in circulation",
+								name: "Total supply",
 								color: CHART_BLUE,
 								data: backing.map((p) => [p.t, Math.round(p.supply)]),
 								format: (v) => short(v),
@@ -327,8 +360,9 @@ export default function OverviewDashboard() {
 
 				<Panel
 					label="Savings"
+					link={{ label: "Savings", href: "/savings" }}
 					value={totalSaved ? `${short(totalSaved)} ZCHF` : null}
-					caption="saved by all savers right now"
+					caption="in savings module"
 					legend={[
 						{ name: "ZCHF in savings", color: CHART_BLUE },
 						{ name: "Savings rate", color: CHART_GREEN, dashed: true },
@@ -354,15 +388,16 @@ export default function OverviewDashboard() {
 
 				<Panel
 					label="Borrowing"
+					link={{ label: "Borrow", href: "/mint" }}
 					value={all.minted > 0n ? `${short(num(all.minted))} ZCHF` : null}
 					caption={open.length ? `borrowed across ${open.length} open positions` : "borrowed against collateral"}
 					legend={[
 						{ name: "ZCHF borrowed", color: CHART_BLUE },
-						{ name: "Collateral locked", color: `${CHART_GREEN}73` },
+						{ name: "Borrowing limit", color: `${CHART_BLUE}40` },
 					]}
 					stats={[
-						{ value: all.rate === null ? null : pct(all.rate), label: "a year, average on all open loans" },
-						{ value: lowest === null ? null : pct(lowest), label: "a year, lowest on offer now" },
+						{ value: baseRatePPM === undefined ? null : pct(baseRatePPM / 1_000_000), label: "base rate" },
+						{ value: cbBtcRate === null ? null : pct(cbBtcRate), label: "effective rate on cbBTC" },
 					]}
 				>
 					<CollateralBars rows={collaterals} />
@@ -370,6 +405,7 @@ export default function OverviewDashboard() {
 
 				<Panel
 					label="Frankencoin Shares"
+					link={{ label: "Equity", href: "/equity" }}
 					value={fcsView == "price" ? (fcsPrice ? `${whole(fcsPrice)} ZCHF` : null) : roeAll === null ? null : pct(roeAll, 1)}
 					caption={fcsView == "price" ? "price of one FCS" : "return on equity a year, since launch"}
 					aside={

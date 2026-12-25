@@ -1,3 +1,4 @@
+import { memo } from "react";
 import dynamic from "next/dynamic";
 import TokenLogo from "@components/TokenLogo";
 import { formatCurrency } from "@utils";
@@ -17,7 +18,10 @@ export interface ChartSeries {
 	color: string;
 	/** [unix milliseconds, value] */
 	data: [number, number][];
-	/** drawn as a dashed line on its own right-hand axis instead of a filled area */
+	/**
+	 * drawn as a dashed step line on its own right-hand axis instead of a filled area, for rates that jump.
+	 * Needs the same timestamps as the other series, the shared tooltip matches points by index
+	 */
 	secondary?: boolean;
 	/** false lets the axis start near the lowest value (prices); amounts start at zero */
 	fromZero?: boolean;
@@ -56,8 +60,19 @@ function Loading({ height }: { height: number }) {
 	return <div className="rounded-lg bg-card-content-primary animate-pulse" style={{ height }} />;
 }
 
-/** History of one or two figures: soft filled areas with a dot on the latest value, an optional dashed rate line. */
-export function TimeChart({ series, height = 210 }: { series: ChartSeries[]; height?: number }) {
+interface TimeChartProps {
+	series: ChartSeries[];
+	height?: number;
+}
+
+/**
+ * History of one or two figures: soft filled areas with a dot on the latest value, an optional dashed rate line.
+ * Memoized by content (JSON leaves out the formatters, which must not change on their own): every render makes
+ * ApexCharts redraw, which would drop the tooltip under the cursor each time other page data refreshes.
+ */
+export const TimeChart = memo(TimeChartView, (a, b) => JSON.stringify(a) === JSON.stringify(b));
+
+function TimeChartView({ series, height = 210 }: TimeChartProps) {
 	if (series.some((s) => s.data.length < 2)) return <Loading height={height} />;
 	// all filled series share one left-hand scale; a dashed series has its own on the right
 	const primary = series.filter((s) => !s.secondary);
@@ -88,7 +103,7 @@ export function TimeChart({ series, height = 210 }: { series: ChartSeries[]; hei
 						fontFamily: "inherit",
 					},
 					stroke: {
-						curve: "smooth",
+						curve: series.map((s) => (s.secondary ? "stepline" : "smooth")),
 						lineCap: "round",
 						width: series.map((s) => (s.secondary ? 2 : 2.5)),
 						dashArray: series.map((s) => (s.secondary ? 5 : 0)),
@@ -146,17 +161,18 @@ export function TimeChart({ series, height = 210 }: { series: ChartSeries[]; hei
 
 export interface CollateralRow {
 	symbol: string;
-	collateral: number;
+	/** the most that can be borrowed against this collateral, in ZCHF */
+	limit: number;
 	minted: number;
 }
 
 /**
- * One line per collateral: the borrowed amount drawn inside the bar of the collateral locked for it, so the
- * part of the bar that sticks out is the over-collateralization.
+ * One line per collateral: the borrowed amount drawn inside the bar of the borrowing limit, so the part of
+ * the bar that sticks out is the unused limit.
  */
 export function CollateralBars({ rows }: { rows: CollateralRow[] }) {
 	if (rows.length == 0) return <Loading height={210} />;
-	const max = Math.max(...rows.map((r) => r.collateral));
+	const max = Math.max(...rows.map((r) => r.limit));
 	return (
 		<div className="flex flex-col gap-3">
 			{rows.map((r) => (
@@ -167,11 +183,11 @@ export function CollateralBars({ rows }: { rows: CollateralRow[] }) {
 					</span>
 					<span
 						className="relative h-2.5 rounded-full bg-card-content-primary"
-						title={`${shortAmount(r.collateral)} ZCHF collateral, ${shortAmount(r.minted)} ZCHF borrowed`}
+						title={`${shortAmount(r.minted)} ZCHF borrowed of a ${shortAmount(r.limit)} ZCHF limit`}
 					>
 						<span
 							className="absolute inset-y-0 left-0 rounded-full"
-							style={{ width: `${(r.collateral / max) * 100}%`, background: CHART_GREEN, opacity: 0.35 }}
+							style={{ width: `${(r.limit / max) * 100}%`, background: CHART_BLUE, opacity: 0.25 }}
 						/>
 						<span
 							className="absolute inset-y-0 left-0 rounded-full"
@@ -179,7 +195,7 @@ export function CollateralBars({ rows }: { rows: CollateralRow[] }) {
 						/>
 					</span>
 					<span className="tabular-nums text-right text-text-secondary">
-						<span className="font-semibold text-text-primary">{shortAmount(r.minted)}</span> / {shortAmount(r.collateral)}
+						<span className="font-semibold text-text-primary">{shortAmount(r.minted)}</span> / {shortAmount(r.limit)}
 					</span>
 				</div>
 			))}
