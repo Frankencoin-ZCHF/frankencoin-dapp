@@ -6,7 +6,7 @@ import { mainnet, polygon, Chain, arbitrum, optimism, avalanche, gnosis, sonic, 
 import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
 import { Address } from "viem";
 import { normalizeAddress } from "./utils/format";
-import { SupportedChains } from "@frankencoin/zchf";
+import { ChainId, ChainIdSide, SupportedChains } from "@frankencoin/zchf";
 
 export type ConfigEnv = {
 	verbose: boolean;
@@ -37,9 +37,16 @@ export const CONFIG: ConfigEnv = {
 console.log("YOU ARE USING THIS CONFIG PROFILE:");
 console.log(CONFIG);
 
+// RETIRED CHAINS
+// @dev: the CCIP bridges to these chains are disconnected. @frankencoin/zchf still lists them, so the app filters
+// them out here. Loop over WAGMI_CHAINS or ACTIVE_CHAIN_IDS; use SupportedChainsMap only to name a chain on old records.
+export const RETIRED_CHAIN_IDS: number[] = [avalanche.id, sonic.id];
+
 // WAGMI CONFIG
 export const WAGMI_CHAIN = SupportedChains["mainnet"];
-export const WAGMI_CHAINS = Object.values(SupportedChains);
+export const WAGMI_CHAINS = Object.values(SupportedChains).filter((c) => !RETIRED_CHAIN_IDS.includes(c.id));
+export const ACTIVE_CHAIN_IDS = WAGMI_CHAINS.map((c) => c.id) as ChainId[];
+export const ACTIVE_SIDE_CHAIN_IDS = ACTIVE_CHAIN_IDS.filter((id) => id !== mainnet.id) as ChainIdSide[];
 export const WAGMI_METADATA = {
 	name: "Frankencoin",
 	description: "Frankencoin Frontend Application",
@@ -54,9 +61,7 @@ export const WAGMI_ADAPTER = new WagmiAdapter({
 		[optimism.id]: http(`https://opt-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
 		[arbitrum.id]: http(`https://arb-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
 		[base.id]: http(`https://base-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
-		[avalanche.id]: http(`https://avax-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
 		[gnosis.id]: http(`https://gnosis-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
-		[sonic.id]: http(`https://sonic-mainnet.g.alchemy.com/v2/${CONFIG.rpc}`),
 	},
 	batch: {
 		multicall: {
@@ -84,8 +89,8 @@ export const WAGMI_CONFIG = WAGMI_ADAPTER.wagmiConfig;
 
 // MINT POSITION BLACKLIST
 export const MINT_POSITION_BLACKLIST: Address[] = [
-	"0x98725eE62833096C1c9bE26001F3cDA9a6241EF3",
-	"0x7FF29064edc935571f89266607eAA0b5a51b795d",
+	"0x6a7FB6975f2F4DEfA6Df02b4ca4A768Bd02e7937",
+	"0x557995b06c83b4C303b5FAc45f074283AE50b818",
 ];
 export const POSITION_BLACKLISTED = (addr: Address): boolean => {
 	return MINT_POSITION_BLACKLIST.some((p) => normalizeAddress(p) === normalizeAddress(addr));

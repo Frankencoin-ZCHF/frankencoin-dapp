@@ -3,8 +3,8 @@ import TableRow from "../Table/TableRow";
 import { formatCurrency, normalizeAddress, shortenAddress } from "../../utils/format";
 import { useEffect, useState } from "react";
 import { waitForTransactionReceipt, writeContract, readContract } from "wagmi/actions";
-import { WAGMI_CONFIG } from "../../app.config";
-import { ADDRESS, ChainSide, EquityABI, LeadrateSenderABI, SavingsABI } from "@frankencoin/zchf";
+import { ACTIVE_SIDE_CHAIN_IDS, WAGMI_CONFIG } from "../../app.config";
+import { ADDRESS, EquityABI, LeadrateSenderABI, SavingsABI } from "@frankencoin/zchf";
 import { LeadrateModule, LeadrateProposedQuery } from "@frankencoin/api";
 import AppButton from "@components/AppButton";
 import { toast } from "react-toastify";
@@ -84,9 +84,10 @@ export default function GovernanceLeadrateRow({ headers, tab, proposal }: Props)
 		const _chainSelectors: bigint[] = [];
 		const _targets: Address[] = [];
 
-		for (const chain of Object.values(ChainSide)) {
-			_chainSelectors.push(BigInt(ADDRESS[chain.id].chainSelector));
-			_targets.push(ADDRESS[chain.id].ccipBridgedSavings);
+		// @dev: only active chains, a CCIP message to a retired chain has no lane and would revert
+		for (const chainId of ACTIVE_SIDE_CHAIN_IDS) {
+			_chainSelectors.push(BigInt(ADDRESS[chainId].chainSelector));
+			_targets.push(ADDRESS[chainId].ccipBridgedSavings);
 		}
 
 		setChainSelectors(_chainSelectors);

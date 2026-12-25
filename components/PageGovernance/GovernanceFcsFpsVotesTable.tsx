@@ -1,6 +1,7 @@
 import { useReadContracts } from "wagmi";
 import { mainnet } from "viem/chains";
-import { ADDRESS, BridgedGovernanceABI, ChainIdSide, EquityABI, SupportedChainIds, SupportedChainsMap } from "@frankencoin/zchf";
+import { ADDRESS, BridgedGovernanceABI, EquityABI, SupportedChainsMap } from "@frankencoin/zchf";
+import { ACTIVE_SIDE_CHAIN_IDS } from "../../app.config";
 import Table from "../Table";
 import TableHeader from "../Table/TableHead";
 import TableBody from "../Table/TableBody";
@@ -12,7 +13,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBolt } from "@fortawesome/free-solid-svg-icons";
 import { formatCurrency } from "@utils";
 
-const SIDE_CHAIN_IDS = SupportedChainIds.filter((id) => id !== mainnet.id) as ChainIdSide[];
+const SIDE_CHAIN_IDS = ACTIVE_SIDE_CHAIN_IDS;
 const FCS = ADDRESS[mainnet.id].fcs;
 
 // The share of all FPS votes that the FCS contract holds, per chain. A chain only recognises FCS veto power

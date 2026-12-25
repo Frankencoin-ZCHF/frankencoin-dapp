@@ -41,7 +41,7 @@ export default function PositionCreate({}) {
 	const [interest, setInterest] = useState(30000n);
 	const [maturity, setMaturity] = useState(12n);
 	const [buffer, setBuffer] = useState(200000n);
-	const [auctionDuration, setAuctionDuration] = useState(48n);
+	const [auctionDuration, setAuctionDuration] = useState(36n);
 	const [collateralAddress, setCollateralAddress] = useState("");
 	const [minCollAmountError, setMinCollAmountError] = useState("");
 	const [initialCollAmountError, setInitialCollAmountError] = useState("");
@@ -119,7 +119,7 @@ export default function PositionCreate({}) {
 			// Liquidation
 			setLiqPrice(BigInt(getPosition.price));
 			setBuffer(BigInt(getPosition.reserveContribution));
-			setAuctionDuration(BigInt(getPosition.challengePeriod) / 3600n);
+			onChangeAuctionDuration((BigInt(getPosition.challengePeriod) / 3600n).toString());
 		}
 	}, [isInit, queryAddress, list]);
 
@@ -268,6 +268,8 @@ export default function PositionCreate({}) {
 		setAuctionDuration(valueBigInt);
 		if (valueBigInt < 12n) {
 			setDurationError("Duration must be at least 12h");
+		} else if (valueBigInt > 36n) {
+			setDurationError("Duration must be at most 36h");
 		} else {
 			setDurationError("");
 		}

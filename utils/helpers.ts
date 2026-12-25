@@ -1,5 +1,5 @@
 import { Hash } from "viem";
-import { ADDRESS, ChainId, SupportedChain, SupportedChains } from "@frankencoin/zchf";
+import { ADDRESS, ChainId, SupportedChain, SupportedChains, SupportedChainsMap } from "@frankencoin/zchf";
 import { CONFIG, WAGMI_CHAIN, WAGMI_CHAINS } from "../app.config";
 import path from "path";
 import { toast } from "react-toastify";
@@ -23,8 +23,9 @@ export const TxUrl = (hash: Hash, chain: SupportedChain = SupportedChains["mainn
 	return path.join(explorerLink, "tx", hash);
 };
 
+// @dev: resolves retired chains too, it names chains on old records (transfers, savings, bridge lanes, proposals)
 export const getChain = (id: ChainId) => {
-	return WAGMI_CHAINS.find((c) => c.id == id) ?? WAGMI_CHAIN;
+	return (SupportedChainsMap[id] as SupportedChain | undefined) ?? WAGMI_CHAIN;
 };
 
 export const getChainByName = (name: string) => {

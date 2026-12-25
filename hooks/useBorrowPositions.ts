@@ -13,7 +13,7 @@ export const useBorrowPositions = () => {
 	const matchingPositions: PositionQuery[] = posV2.filter((position) => {
 		const pid: Address = normalizeAddress(position.position);
 		const now = Date.now();
-		if (POSITION_BLACKLISTED(pid)) {
+		if (POSITION_BLACKLISTED(pid) || POSITION_BLACKLISTED(position.original)) {
 			return false;
 		} else if (position.closed || position.denied) {
 			return false;

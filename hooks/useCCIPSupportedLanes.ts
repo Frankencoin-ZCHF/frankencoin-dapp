@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { readContract } from "wagmi/actions";
-import { ADDRESS, ChainId, SupportedChainIds } from "@frankencoin/zchf";
-import { WAGMI_CONFIG } from "../app.config";
+import { ADDRESS, ChainId } from "@frankencoin/zchf";
+import { ACTIVE_CHAIN_IDS, WAGMI_CONFIG } from "../app.config";
 
 const getSupportedChainsABI = [
 	{
@@ -21,7 +21,7 @@ let cache: Promise<PoolLanes> | undefined;
 const fetchPoolLanes = (): Promise<PoolLanes> => {
 	if (!cache) {
 		cache = Promise.all(
-			SupportedChainIds.map(async (chainId) => {
+			ACTIVE_CHAIN_IDS.map(async (chainId) => {
 				try {
 					const selectors = await readContract(WAGMI_CONFIG, {
 						address: ADDRESS[chainId].ccipTokenPool,
@@ -71,7 +71,7 @@ export function useCCIPSupportedDestinations(sourceChainId: ChainId): ChainId[] 
 
 	const sourceSelector = ADDRESS[sourceChainId].chainSelector;
 	const destinations: ChainId[] = [];
-	for (const destinationChainId of SupportedChainIds) {
+	for (const destinationChainId of ACTIVE_CHAIN_IDS) {
 		if (destinationChainId === sourceChainId) continue;
 		const destinationLanes = lanes[destinationChainId];
 		if (!destinationLanes) return undefined;

@@ -85,8 +85,8 @@ export default function SavingsPage() {
 
 			<AppTitle title={`Earn`}>
 				<div className={`text-text-secondary`}>
-					Earn interest on your Frankencoins - supported on all eight chains. Already more than{" "}
-					{Math.floor(totalBalance / 1000000)} million ZCHF saved. Want a single tradable token instead? Check out the{" "}
+					Earn interest on your Frankencoins - supported on all six chains. Already more than {Math.floor(totalBalance / 1000000)}{" "}
+					million ZCHF saved. Want a single tradable token instead? Check out the{" "}
 					<AppLink className="" label="Savings Vault" href={`/savings/vault`} />.
 				</div>
 			</AppTitle>

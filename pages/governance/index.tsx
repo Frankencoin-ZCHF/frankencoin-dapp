@@ -20,10 +20,8 @@ const TOKENMANAGER_SLUGS: Record<number, string> = {
 	10: "optimism-mainnet",
 	100: "gnosis-mainnet",
 	137: "polygon-mainnet",
-	146: "sonic-mainnet",
 	8453: "base-mainnet",
 	42161: "arbitrum-mainnet",
-	43114: "avalanche-mainnet",
 };
 
 export default function Governance() {
