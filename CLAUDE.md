@@ -30,7 +30,7 @@ Frontend for the Frankencoin protocol — a decentralized, collateral-backed sta
 
 General-purpose components at `components/` root level — always prefer these over building new ones:
 
--   **Layout**: `AppCard`, `AppBox`, `AppForm`, `AppTitle`, `AppHeroSteps`
+-   **Layout**: `AppCard`, `AppBox`, `AppTitle`, `AppHeroSteps`
 -   **Buttons**: `AppButton`, `AppButtonSecondary`, `AppToggle`, `AppLink`, `NavButton`
 -   **Display**: `DisplayAmount`, `DisplayLabel`, `DisplayOutputAlignedRight`
 -   **Identity**: `TokenLogo`, `ChainLogo`, `AddressLabel`, `AppIcon`
